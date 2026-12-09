@@ -125,6 +125,19 @@ final class Media
         return (string)openssl_decrypt(substr($b, 16), 'aes-256-cbc', self::appKey(), OPENSSL_RAW_DATA, substr($b, 0, 16));
     }
 
+    /** True when the configured ffmpeg binary can be started. */
+    public static function ffmpegAvailable(): bool
+    {
+        $proc = @proc_open([(string)Env::get('FFMPEG_BIN', 'ffmpeg'), '-version'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        if (!is_resource($proc)) {
+            return false;
+        }
+        stream_get_contents($pipes[1]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        return proc_close($proc) === 0;
+    }
+
     /** Worker: transcode one queued asset to AES-128 HLS. */
     public static function processNext(): ?array
     {
@@ -136,6 +149,14 @@ final class Media
         Db::exec("UPDATE media_processing_jobs SET status='running', attempts = attempts + 1, started_at = UTC_TIMESTAMP() WHERE id = ?", [$job['id']]);
         Db::exec("UPDATE media_assets SET status='processing' WHERE id = ?", [$job['media_asset_id']]);
         $log = '';
+        if (!self::ffmpegAvailable()) {
+            // No FFmpeg on this host (typical for shared hosting): keep the video playable through the protected
+            // token-authorised PHP range stream instead of failing it. It is NOT HLS-encrypted in this mode.
+            $note = 'FFmpeg not available: served via protected file stream (no HLS encryption).';
+            Db::update('media_assets', ['status' => 'ready', 'hls_path' => null, 'hls_key_enc' => null, 'error_message' => null], 'id = ?', [$job['media_asset_id']]);
+            Db::update('media_processing_jobs', ['status' => 'done', 'finished_at' => gmdate('Y-m-d H:i:s'), 'log' => $note], 'id = ?', [$job['id']]);
+            return ['id' => $job['media_asset_id'], 'status' => 'ready'];
+        }
         try {
             $ffmpeg = Env::get('FFMPEG_BIN', 'ffmpeg');
             $ffprobe = Env::get('FFPROBE_BIN', 'ffprobe');

@@ -29,3 +29,8 @@ Format: ID · status · decision · why · consequences. Statuses: ACCEPTED, DEF
 | D-23 | ACCEPTED | **hls.js 1.7.5 vendored** (Apache-2.0, `public/assets/vendor/`) for non-Safari HLS; only third-party runtime dependency. |
 | D-24 | ACCEPTED | **CSP-safe UI**: no inline event handlers; confirmations via `data-confirm` (form or submit button), back/reload via `data-back`/`data-reload`. |
 | D-25 | ACCEPTED | **Privilege-escalation guard**: admins can only grant roles/permissions they hold; Super Admin role is fixed; dept admins confined to own department. |
+
+## D-26 — No FFmpeg on the host: serve through the protected file stream instead of failing the video
+Date 2026-12-09. Found while writing the deploy guide: a missing FFmpeg marked every upload `failed` and blocked playback. Now `Media::ffmpegAvailable()` is checked by the worker;
+without it the asset becomes `ready` with no HLS and plays via the token-authorised PHP range stream (watermark + concurrency limit still apply). This mode is not encrypted (deterrence only).
+A real encode failure on a corrupt file still fails the video. Re-encode later by re-queueing the job once FFmpeg is installed.

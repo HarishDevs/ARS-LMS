@@ -35,3 +35,14 @@ test('media: ffmpeg is invoked with an argument array (no shell quoting of the %
     truthy(str_contains($src, 'proc_open($args'), 'HLS encoding must use proc_open with an argument array');
     truthy(!str_contains($src, "escapeshellarg(\$outDir . '/seg_%04d.ts')"), 'escapeshellarg breaks %04d on Windows');
 });
+
+test('media: a missing ffmpeg binary is detected (videos then fall back to the protected file stream)', function () {
+    putenv('FFMPEG_BIN=/definitely/not/here/ffmpeg');
+    $_ENV['FFMPEG_BIN'] = '/definitely/not/here/ffmpeg';
+    try {
+        eq(ArsLms\Services\Media::ffmpegAvailable(), false);
+    } finally {
+        putenv('FFMPEG_BIN');
+        unset($_ENV['FFMPEG_BIN']);
+    }
+});
