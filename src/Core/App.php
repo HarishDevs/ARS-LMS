@@ -90,7 +90,7 @@ final class App
     public static function securityHeaders(Response $res, Request $req): void
     {
         $nonceless = "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; "
-            . "script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self'; manifest-src 'self'";
+            . "script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'";
         $res->headers += [
             'X-Content-Type-Options' => 'nosniff',
             'X-Frame-Options' => 'DENY',

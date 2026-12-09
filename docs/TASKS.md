@@ -70,3 +70,14 @@ Last updated: 2026-12-09 (initial plan — statuses updated as work proceeds).
 - NOT VERIFIED (needs MySQL 8 + FFmpeg + a browser session): migrations run, seed/install, every SQL query, uploads, HLS transcoding, real login/E2E flows, email, PWA install. Run the Manual E2E checklist below on a staging server first.
 - TODO: branded HTML email template; maskable icon; QR code on certificate; Web Push; admin JSON API; xlsx import/export; chunked upload; DRM (not promised).
 - DO NOT deploy to production without explicit approval.
+
+## Verification run — 2026-12-09 (MySQL 8.0 in Docker, PHP built-in server, FFmpeg 9 on the dev machine)
+**Verified end to end:** migrations up/down/up + seed; installer; first-login forced password change; login throttling (5 fails then blocked); CSRF (419 on missing token);
+RBAC (learner gets 403 on /admin); no direct access to /.env, /src, storage; department/category/user/role CRUD; CSV import (whole-file validation, one-time passwords);
+course → module → lesson → video upload → HLS AES-128 encryption (worker) → playback via hls.js; heartbeat progress → completion; required assessment gating
+(fail 0%, retake, pass 100%); certificate auto-issue, PDF download, public verification page; announcements; settings save; reports + CSV/PDF export; 44 admin routes without errors.
+**Defects found and fixed in this run:** (1) `src/helpers.php` was never loaded by the real app (only by the preview harness) → every page 500'd; (2) HLS segment template
+broken by `escapeshellarg` on Windows → ffmpeg now run via `proc_open` argument array; (3) `$title`/`$scripts` set in views never reached layouts → player and quiz JS were not loaded
+and page titles were generic; (4) CSP `worker-src` now allows `blob:` for hls.js. Regression tests in `tests/ViewTest.php` (47/47 pass).
+**Still NOT verified:** Linux/Apache (.htaccess) behaviour, HTTPS/HSTS headers, real SMTP mail, 2FA enrolment flow with an authenticator app, legacy import (`bin/import_legacy.php`),
+large uploads (php.ini limits), Safari/iOS HLS and installed-PWA behaviour, load/concurrency.

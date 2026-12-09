@@ -150,11 +150,19 @@ final class Media
             $infoFile = $outDir . '/enc.keyinfo';
             file_put_contents($keyFile, $key);
             file_put_contents($infoFile, "KEY_URI\n$keyFile\n");
-            $cmd = sprintf('%s -y -i %s -c:v libx264 -preset veryfast -crf 23 -vf "scale=-2:\'min(720,ih)\'" -c:a aac -b:a 128k '
-                . '-hls_time 6 -hls_playlist_type vod -hls_key_info_file %s -hls_segment_filename %s %s 2>&1',
-                escapeshellarg($ffmpeg), escapeshellarg($src), escapeshellarg($infoFile),
-                escapeshellarg($outDir . '/seg_%04d.ts'), escapeshellarg($outDir . '/index.m3u8'));
-            exec($cmd, $out, $code);
+            // Argument array + proc_open: no shell, so no quoting differences between Windows and Linux
+            // (escapeshellarg turns % into a space on Windows, which broke the segment template).
+            $args = [$ffmpeg, '-y', '-i', $src, '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '23',
+                '-vf', "scale=-2:'min(720,ih)'", '-c:a', 'aac', '-b:a', '128k',
+                '-hls_time', '6', '-hls_playlist_type', 'vod', '-hls_key_info_file', $infoFile,
+                '-hls_segment_filename', $outDir . '/seg_%04d.ts', $outDir . '/index.m3u8'];
+            $proc = proc_open($args, [1 => ['pipe', 'w'], 2 => ['redirect', 1]], $pipes);
+            if (!is_resource($proc)) {
+                throw new \RuntimeException('Cannot start ffmpeg.');
+            }
+            $out = explode("\n", (string)stream_get_contents($pipes[1]));
+            fclose($pipes[1]);
+            $code = proc_close($proc);
             $log = implode("\n", array_slice($out, -20));
             if ($code !== 0 || !is_file($outDir . '/index.m3u8')) {
                 throw new \RuntimeException('ffmpeg failed (exit ' . $code . ')');

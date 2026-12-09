@@ -1,0 +1,15 @@
+# Local development database only (never used in production).
+#   docker compose -f docker-compose.dev.yml up -d
+# Then in .env: DB_HOST=127.0.0.1  DB_PORT=3317  DB_NAME=ars_lms  DB_USER=ars  DB_PASS=ars_local_test
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: ars-lms-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: localroot_test
+      MYSQL_DATABASE: ars_lms
+      MYSQL_USER: ars
+      MYSQL_PASSWORD: ars_local_test
+    ports:
+      - "127.0.0.1:3317:3306"
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_unicode_ci"]

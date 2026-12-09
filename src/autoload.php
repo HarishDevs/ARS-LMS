@@ -16,3 +16,5 @@ spl_autoload_register(static function (string $class): void {
 if (!function_exists('e')) {
     function e(mixed $v): string { return \ArsLms\Core\View::esc($v); }
 }
+
+require_once __DIR__ . '/helpers.php'; // view helpers (url, asset, can, icon, ...)
