@@ -1,0 +1,5 @@
+.env
+storage/private/*
+storage/logs/*
+storage/cache/*
+!storage/**/.gitkeep

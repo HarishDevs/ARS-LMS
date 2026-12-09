@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS course_feedback;
+DROP TABLE IF EXISTS certificates;
+DROP TABLE IF EXISTS assessment_answers;
+DROP TABLE IF EXISTS assessment_attempts;
+DROP TABLE IF EXISTS assessment_questions;
+DROP TABLE IF EXISTS question_options;
+DROP TABLE IF EXISTS questions;
+DROP TABLE IF EXISTS assessments;
+DROP TABLE IF EXISTS video_view_events;
+DROP TABLE IF EXISTS video_sessions;
+DROP TABLE IF EXISTS lesson_progress;
+DROP TABLE IF EXISTS enrollments;
+DROP TABLE IF EXISTS course_access_logs;
+DROP TABLE IF EXISTS assignment_rules;
+DROP TABLE IF EXISTS course_assignments;

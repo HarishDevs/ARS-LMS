@@ -1,0 +1,6 @@
+<div class="row between" style="margin-bottom:14px"><p class="muted" style="margin:0">Roles are data-driven: create custom roles and choose exactly which permissions they hold.</p><a class="btn" href="<?= e(url('/admin/roles/new')) ?>"><?= icon('plus', 16) ?> New role</a></div>
+<div class="card flush table-wrap"><table><thead><tr><th>Role</th><th>Description</th><th>Permissions</th><th>Users</th><th></th></tr></thead><tbody>
+<?php foreach ($roles as $r): ?><tr><td><strong><?= e($r['name']) ?></strong> <?= $r['is_super'] ? badge('Full access', 'danger') : ($r['is_system'] ? badge('System', 'info') : '') ?></td><td class="small"><?= e($r['description'] ?? '') ?></td><td><?= $r['is_super'] ? 'All' : (int)$r['perms'] ?></td><td><?= (int)$r['members'] ?></td>
+  <td><div class="row" style="gap:4px;flex-wrap:nowrap"><?php if (!$r['is_super']): ?><a class="btn btn-ghost btn-sm" href="<?= e(url('/admin/roles/' . $r['id'])) ?>">Edit</a><?php endif; ?>
+  <?php if (!$r['is_system'] && !$r['is_super'] && !$r['members']): ?><form method="post" action="<?= e(url('/admin/roles/' . $r['id'] . '/delete')) ?>" data-confirm="Delete role <?= e($r['name']) ?>?"><?= csrf_field() ?><button class="btn btn-ghost btn-sm">Delete</button></form><?php endif; ?></div></td></tr>
+<?php endforeach; ?></tbody></table></div>

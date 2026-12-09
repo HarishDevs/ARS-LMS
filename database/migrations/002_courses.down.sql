@@ -1,0 +1,9 @@
+DROP TABLE IF EXISTS lesson_resources;
+DROP TABLE IF EXISTS lessons;
+DROP TABLE IF EXISTS course_modules;
+DROP TABLE IF EXISTS course_prerequisites;
+DROP TABLE IF EXISTS course_versions;
+DROP TABLE IF EXISTS courses;
+DROP TABLE IF EXISTS course_categories;
+DROP TABLE IF EXISTS media_processing_jobs;
+DROP TABLE IF EXISTS media_assets;
