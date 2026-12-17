@@ -1,0 +1,10 @@
+<% head.title = title; %>
+<p class="small"><a href="<%= url('/admin/users') %>">← Users</a></p>
+<% errors.forEach(function (er) { %><div class="alert alert-error" role="alert"><%= er %></div><% }) %>
+<% if (result) { %><div class="alert alert-success" role="status">Import complete: <%= parseInt(result.created, 10) || 0 %> created, <%= parseInt(result.updated, 10) || 0 %> updated.</div>
+  <% if (result.generated_passwords && Object.keys(result.generated_passwords).length) { %><div class="card"><h3>Temporary passwords (shown once)</h3><div class="table-wrap"><table><thead><tr><th>Employee ID</th><th>Password</th></tr></thead><tbody><% Object.keys(result.generated_passwords).forEach(function (emp) { %><tr><td><%= emp %></td><td><code><%= result.generated_passwords[emp] %></code></td></tr><% }) %></tbody></table></div><p class="small muted">Users must change these at first sign-in. Copy them now; they are not stored in readable form.</p></div><% } %><% } %>
+<form class="card" method="post" enctype="multipart/form-data" action="<%= url('/admin/users/import') %>" style="max-width:640px"><%- csrf_field() %>
+  <p>Upload a CSV (Excel → Save As CSV) with columns: <code>employee_id, name, email, mobile, department, designation, manager_employee_id, role, password</code>. Existing employee IDs are updated. The whole file is validated before anything is saved.</p>
+  <div class="field"><label for="csv">CSV file (max 2 MB)</label><input id="csv" type="file" name="csv" accept=".csv" required></div>
+  <div class="row"><button class="btn"><%- icon('upload', 16) %> Validate &amp; import</button><a class="btn btn-ghost" href="<%= url('/admin/users/import/template') %>"><%- icon('download', 16) %> Template</a></div>
+</form>

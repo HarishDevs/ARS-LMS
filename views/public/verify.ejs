@@ -1,0 +1,14 @@
+<% head.title = 'Certificate verification'; %>
+<div class="card center">
+<% if (!cert) { %>
+  <%- brand_icon('certificates', 110) %>
+  <h1>Certificate not found</h1><p class="muted">No certificate matches that ID. Check the code and try again.</p>
+<% } else { %>
+  <% let s = {}; try { s = (typeof cert.snapshot === 'string' ? JSON.parse(cert.snapshot) : cert.snapshot) || {}; } catch (_) { s = {}; } %>
+  <%- brand_icon('certificates', 110) %>
+  <h1>Certificate <%= status === 'valid' ? 'verified' : status %></h1>
+  <p><%- status_badge(status) %></p>
+  <p>Awarded to <strong><%= s.learner || '' %></strong><br>for completing <strong><%= s.course || cert.title %></strong></p>
+  <p class="muted small">Issued <%= fdate(cert.issued_at) %><%= cert.expires_at ? ' · Valid until ' + fdate(cert.expires_at) : '' %><br>ID <%= cert.certificate_uid %></p>
+<% } %>
+</div>

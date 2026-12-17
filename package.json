@@ -1,0 +1,25 @@
+{
+  "name": "ars-lms",
+  "version": "1.0.0",
+  "description": "ARS LMS - Learning Management System (Node.js)",
+  "main": "app.js",
+  "private": true,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node app.js",
+    "migrate": "node bin/migrate.js up",
+    "seed": "node bin/seed.js",
+    "worker": "node bin/worker.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "ejs": "^3.1.10",
+    "express": "^4.21.2",
+    "multer": "^1.4.5-lts.1",
+    "mysql2": "^3.11.5",
+    "nodemailer": "^6.10.1"
+  }
+}

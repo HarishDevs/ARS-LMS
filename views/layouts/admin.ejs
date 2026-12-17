@@ -1,0 +1,54 @@
+<%
+const menu = [
+  ['Overview', [['/admin', 'chart', 'Dashboard', 'reports.view', true]]],
+  ['People', [['/admin/users', 'users', 'Users', 'users.view'], ['/admin/org', 'folder', 'Departments & Groups', 'org.manage'], ['/admin/roles', 'shield', 'Roles & Permissions', 'roles.manage']]],
+  ['Learning', [['/admin/courses', 'book', 'Courses', 'courses.view_all'], ['/admin/categories', 'list', 'Categories', 'courses.edit'], ['/admin/media', 'play', 'Video Processing', 'media.upload']]],
+  ['Insights', [['/admin/reports', 'chart', 'Analytics & Reports', 'reports.view'], ['/admin/audit', 'log', 'Audit & Logins', 'audit.view']]],
+  ['System', [['/admin/announce', 'bell', 'Announcements', 'notifications.send'], ['/admin/settings', 'settings', 'Settings', 'settings.manage']]],
+];
+const adminTitle = head.title || 'Admin';
+const layoutTitle = adminTitle + ' · Admin' + ' · ' + app_name();
+%><!DOCTYPE html>
+<html lang="en" data-base="<%= base_path() %>">
+<head>
+<%- include('/partials/head', { layoutTitle: layoutTitle }) %>
+</head>
+<body>
+<%- include('/partials/boot') %>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="admin">
+  <aside class="sidebar" id="sidebar" aria-label="Administration">
+    <div class="sidebar-head"><a class="brand-link" href="<%= url('/admin') %>" aria-label="<%= app_name() %> admin"><%- include('/partials/logo', { variant: 'dark', cls: '', eager: true }) %></a></div>
+    <% menu.forEach(function (grp) { const vis = grp[1].filter(function (i) { return can(i[3]); }); if (!vis.length) return; %>
+      <div class="sidebar-label"><%= grp[0] %></div>
+      <% vis.forEach(function (i) { %>
+        <a class="item" href="<%= url(i[0]) %>"<%- nav_current(i[0], !!i[4]) %>><%- icon(i[1]) %> <%= i[2] %></a>
+      <% }) %>
+    <% }) %>
+    <div class="sidebar-foot">
+      <a class="item" style="padding-left:0" href="<%= url('/') %>"><%- icon('home') %> Learner portal</a>
+      <div class="muted" style="color:#9FB6D6"><%= (me && me.name) || '' %></div>
+    </div>
+  </aside>
+  <div class="admin-main">
+    <header class="admin-top">
+      <button class="icon-btn menu-btn" type="button" data-menu aria-label="Open menu" aria-controls="sidebar"><%- icon('menu', 22) %></button>
+      <div><h1><%= adminTitle %></h1><% if (typeof crumbs !== 'undefined' && crumbs) { %><div class="crumbs"><%- crumbs %></div><% } %></div>
+      <div class="topbar-actions">
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><%- icon('moon', 20) %></button>
+        <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="Notifications"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) %></span><% } %></a>
+        <form method="post" action="<%= url('/logout') %>"><%- csrf_field() %><button class="btn btn-ghost btn-sm"><%- icon('logout', 16) %> Sign out</button></form>
+      </div>
+    </header>
+    <main id="main" class="admin-content">
+      <%- include('/partials/flash') %>
+      <%- content %>
+    </main>
+    <%- include('/partials/footer') %>
+  </div>
+</div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="<%= asset('assets/js/app.js') %>" defer></script>
+<% (head.scripts || []).forEach(function (s) { %><script src="<%= asset(s) %>" defer></script><% }) %>
+</body>
+</html>

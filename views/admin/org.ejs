@@ -1,0 +1,17 @@
+<% head.title = title; %>
+<div class="row" style="margin-bottom:14px" role="tablist"><% [['departments', 'Departments'], ['designations', 'Designations'], ['groups', 'User groups']].forEach(function (t) { %><a class="btn <%= tab === t[0] ? '' : 'btn-ghost' %>" href="<%= url('/admin/org?tab=' + t[0]) %>"><%= t[1] %></a><% }) %></div>
+<div class="grid-2">
+  <div class="card flush table-wrap"><table><thead><tr><th>Name</th><% if (tab === 'departments') { %><th>Code</th><th>Parent</th><% } else if (tab === 'designations') { %><th>Level</th><% } else { %><th>Description</th><% } %><th>Members</th><th></th></tr></thead><tbody>
+  <% rows.forEach(function (r) { %><tr><td><%- tab === 'groups' ? '<a href="' + e(url('/admin/groups/' + r.id)) + '">' + e(r.name) + '</a>' : e(r.name) %></td>
+    <% if (tab === 'departments') { %><td><%= r.code ?? '' %></td><td><%= r.parent ?? '' %></td><% } else if (tab === 'designations') { %><td><%= parseInt(r.level_no, 10) || 0 %></td><% } else { %><td class="small"><%= r.description ?? '' %></td><% } %>
+    <td><%= parseInt(r.members, 10) || 0 %></td>
+    <td><form method="post" action="<%= url('/admin/org/' + tab + '/' + r.id + '/delete') %>" data-confirm="Delete <%= r.name %>? Members are kept, but unassigned."><%- csrf_field() %><button class="btn btn-ghost btn-sm"><%- icon('trash', 16) %> Delete</button></form></td></tr>
+  <% }) %><% if (!rows.length) { %><tr><td colspan="5" class="center muted" style="padding:24px">Nothing here yet.</td></tr><% } %></tbody></table></div>
+  <form class="card" method="post" action="<%= url('/admin/org/' + tab) %>"><%- csrf_field() %><h3>Add new</h3>
+    <div class="field"><label for="name">Name</label><input id="name" name="name" required maxlength="150"></div>
+    <% if (tab === 'departments') { %><div class="field"><label for="code">Code</label><input id="code" name="code" maxlength="30"></div>
+      <div class="field"><label for="parent_id">Parent department</label><select id="parent_id" name="parent_id"><option value="">—</option><% depts.forEach(function (d) { %><option value="<%= parseInt(d.id, 10) %>"><%= d.name %></option><% }) %></select></div>
+    <% } else if (tab === 'designations') { %><div class="field"><label for="level_no">Level (1 = most senior)</label><input id="level_no" name="level_no" type="number" min="0" value="0"></div>
+    <% } else { %><div class="field"><label for="description">Description</label><input id="description" name="description" maxlength="255"></div><% } %>
+    <button class="btn">Add</button></form>
+</div>

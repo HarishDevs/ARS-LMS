@@ -1,0 +1,10 @@
+<% head.title = title; %>
+<p class="small"><a href="<%= url('/admin/users') %>">← Users</a></p>
+<div class="row between"><div><h2 style="margin:0"><%= u.name %></h2><div class="muted"><%= u.email %> · <%= u.employee_id %> · <%- status_badge(u.status) %></div></div>
+  <% if (can('users.manage')) { %><form method="post" action="<%= url('/admin/users/' + u.id + '/revoke-sessions') %>" data-confirm="Sign this user out everywhere?"><%- csrf_field() %><button class="btn btn-ghost">Sign out everywhere</button></form><% } %></div>
+<div class="grid-2" style="margin-top:18px">
+  <div class="card"><h3>Courses</h3><div class="table-wrap"><table><tbody><% courses.forEach(function (c) { %><tr><td><%= c.title %></td><td><%- status_badge(c.status) %></td><td><%= parseInt(c.progress_pct, 10) || 0 %>%</td></tr><% }) %><% if (!courses.length) { %><tr><td class="muted">No activity.</td></tr><% } %></tbody></table></div></div>
+  <div class="card"><h3>Active sessions</h3><div class="table-wrap"><table><tbody><% sessions.forEach(function (s) { %><tr><td class="small"><%= [...String(s.user_agent ?? '')].slice(0, 50).join('') %></td><td><%= s.ip_address %></td><td class="small"><%= fdatetime(s.last_seen_at) %></td></tr><% }) %><% if (!sessions.length) { %><tr><td class="muted">None.</td></tr><% } %></tbody></table></div></div>
+  <div class="card"><h3>Sign-in history</h3><div class="table-wrap"><table><tbody><% logins.forEach(function (l) { %><tr><td class="small"><%= fdatetime(l.created_at) %></td><td><%= l.ip_address %></td><td><%- l.success ? badge('OK', 'success') : badge(String(l.reason ?? ''), 'danger') %></td></tr><% }) %></tbody></table></div></div>
+  <div class="card"><h3>Audit trail</h3><% actions.forEach(function (a) { %><div class="small" style="padding:4px 0"><strong><%= a.action %></strong> <span class="muted"><%= fdatetime(a.created_at) %></span></div><% }) %></div>
+</div>

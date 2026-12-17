@@ -1,0 +1,27 @@
+<% head.title = title; %>
+<p class="small"><a href="<%= url('/admin/courses/' + course.id) %>">← <%= course.title %></a></p>
+<div class="grid-2" style="align-items:flex-start">
+  <form class="card" method="post" action="<%= url('/admin/lessons/' + l.id) %>"><%- csrf_field() %><h3>Lesson details</h3>
+    <div class="field"><label for="title">Title</label><input id="title" name="title" value="<%= l.title %>" required maxlength="255"></div>
+    <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="4"><%= l.description || '' %></textarea></div>
+    <div class="field"><label for="module_id">Module</label><select id="module_id" name="module_id"><% modules.forEach(function (m) { %><option value="<%= parseInt(m.id, 10) %>"<%- Number(l.module_id) === Number(m.id) ? ' selected' : '' %>><%= m.title %></option><% }) %></select></div>
+    <% if ((parseInt(l.duration_seconds, 10) || 0) === 0) { %><div class="field"><label for="duration_minutes">Duration (minutes)</label><input id="duration_minutes" name="duration_minutes" type="number" min="0"><div class="hint">Auto-detected when the video worker processes the file; set manually until then.</div></div><% } else { %><p class="small muted">Duration: <%= fdur(parseInt(l.duration_seconds, 10)) %></p><% } %>
+    <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="draft"<%- l.status === 'draft' ? ' selected' : '' %>>Draft</option><option value="published"<%- l.status === 'published' ? ' selected' : '' %>>Published</option></select></div>
+    <div class="row"><button class="btn">Save lesson</button></div>
+    <p style="margin-top:12px"><button class="btn btn-danger btn-sm" form="lesson-del"><%- icon('trash', 16) %> Delete lesson</button></p></form>
+  <form id="lesson-del" method="post" action="<%= url('/admin/lessons/' + l.id + '/delete') %>" data-confirm="Delete this lesson and learner progress on it?" hidden><%- csrf_field() %></form>
+  <div>
+    <div class="card"><h3>Video</h3>
+      <% if (l.media_asset_id) { %><p><%= l.original_name %> <%- status_badge(l.media_status) %></p><% if (l.error_message) { %><p class="small muted"><%= l.error_message %></p><% } %><% } else { %><p class="muted">No video uploaded.</p><% } %>
+      <% if (can('media.upload')) { %><form method="post" enctype="multipart/form-data" action="<%= url('/admin/lessons/' + l.id + '/video') %>"><%- csrf_field() %>
+        <div class="field"><label for="video">Upload / replace video (MP4, WebM, MOV, MKV · max <%= parseInt(maxMb, 10) || 0 %> MB)</label><input id="video" type="file" name="video" accept="video/*" required><div class="hint">Server upload limit: <%= phpLimit %>. Videos are stored privately and never directly downloadable.</div></div><button class="btn"><%- icon('upload', 16) %> Upload</button></form><% } %></div>
+    <div class="card" style="margin-top:16px"><h3>Documents &amp; captions</h3>
+      <% resources.forEach(function (r) { %><div class="row between" style="padding:4px 0"><span><%= r.title %> <span class="small muted"><%= r.kind %><%- r.language ? ' · ' + e(r.language) : '' %></span></span>
+        <form method="post" action="<%= url('/admin/lessons/' + l.id + '/resources/' + r.id + '/delete') %>"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Remove</button></form></div><% }) %>
+      <% if (can('media.upload')) { %><form method="post" enctype="multipart/form-data" action="<%= url('/admin/lessons/' + l.id + '/resources') %>" style="margin-top:10px"><%- csrf_field() %>
+        <div class="grid-2"><div class="field"><label for="kind">Type</label><select id="kind" name="kind"><option value="document">Document (PDF, DOCX, PPTX, XLSX, TXT)</option><option value="caption">Caption (VTT / SRT)</option></select></div>
+          <div class="field"><label for="language">Caption language</label><input id="language" name="language" placeholder="en" maxlength="10"></div></div>
+        <div class="field"><label for="rtitle">Title</label><input id="rtitle" name="title" maxlength="255"></div>
+        <div class="field"><label for="file">File</label><input id="file" type="file" name="file" required></div><button class="btn btn-ghost">Add</button></form><% } %></div>
+  </div>
+</div>

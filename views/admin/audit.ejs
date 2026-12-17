@@ -1,0 +1,12 @@
+<% head.title = title; %>
+<div class="row between" style="margin-bottom:14px">
+  <div class="row"><a class="btn <%= tab === 'audit' ? '' : 'btn-ghost' %>" href="<%= url('/admin/audit') %>">Admin actions</a><a class="btn <%= tab === 'logins' ? '' : 'btn-ghost' %>" href="<%= url('/admin/audit?tab=logins') %>">Sign-ins</a></div>
+  <form class="row" method="get" action="<%= url('/admin/audit') %>" role="search"><input type="hidden" name="tab" value="<%= tab %>"><input type="search" name="q" value="<%= q %>" placeholder="Search" aria-label="Search"><button class="btn btn-ghost">Search</button></form></div>
+<div class="card flush table-wrap"><table>
+<% if (tab === 'logins') { %><thead><tr><th>When</th><th>Identifier</th><th>IP</th><th>Result</th><th>Device</th></tr></thead><tbody>
+  <% rows.forEach(function (r) { %><tr><td class="small"><%= fdatetime(r.created_at) %></td><td><%= r.identifier %></td><td><%= r.ip_address %></td><td><%- r.success ? badge('Success', 'success') : badge(String(r.reason ?? ''), 'danger') %></td><td class="small"><%= [...String(r.user_agent ?? '')].slice(0, 60).join('') %></td></tr><% }) %>
+<% } else { %><thead><tr><th>When</th><th>User</th><th>Action</th><th>Entity</th><th>Details</th><th>IP</th></tr></thead><tbody>
+  <% rows.forEach(function (r) { %><tr><td class="small"><%= fdatetime(r.created_at) %></td><td><%= r.name ?? 'system' %></td><td><strong><%= r.action %></strong></td><td class="small"><%= ((r.entity_type ?? '') + ' ' + (r.entity_id ?? '')).trim() %></td><td class="small"><%= [...String(r.details ?? '')].slice(0, 90).join('') %></td><td class="small"><%= r.ip_address %></td></tr><% }) %>
+<% } %>
+<% if (!rows.length) { %><tr><td colspan="6" class="center muted" style="padding:24px">No records.</td></tr><% } %></tbody></table></div>
+<%- pager(page, pages, url('/admin/audit') + '?' + new URLSearchParams({ tab: tab, q: q }).toString()) %>

@@ -1,0 +1,54 @@
+<% head.title = course.title; const pct = Number((enr && enr.progress_pct) || 0); const locked = !access.allowed; %>
+<p class="small"><a href="<%= url('/courses') %>">← My courses</a></p>
+<div class="row between" style="align-items:flex-start">
+  <div style="flex:1;min-width:260px">
+    <div class="row" style="gap:6px"><%- access.mandatory ? badge('Mandatory', 'danger') : '' %><%- status_badge((enr && enr.status) || 'not_started') %><%- badge(String(course.difficulty || '').charAt(0).toUpperCase() + String(course.difficulty || '').slice(1), 'neutral') %></div>
+    <h1 style="margin-top:8px"><%= course.title %></h1>
+    <p class="muted"><%= course.code %><%= course.category ? ' · ' + course.category : '' %><%= course.trainer ? ' · Trainer: ' + course.trainer : '' %><%= course.duration_minutes ? ' · ' + parseInt(course.duration_minutes, 10) + ' min' : '' %><%= access.due_at ? ' · Due ' + fdate(access.due_at) : '' %></p>
+    <p><%- nl2br(course.description || '') %></p>
+  </div>
+  <div class="card" style="min-width:240px">
+    <div class="small muted">Your progress</div>
+    <div style="font-size:1.8rem;font-weight:800;color:var(--link)"><%= Math.trunc(pct) %>%</div>
+    <div class="progress" role="progressbar" aria-valuenow="<%= Math.trunc(pct) %>" aria-valuemin="0" aria-valuemax="100"><span id="course-progress" style="width:<%= pct %>%"></span></div>
+    <% if (!locked && resume) { %><a class="btn btn-block" style="margin-top:14px" href="<%= url('/lesson/' + resume.lesson_id) %>"><%- icon('play', 16) %> Resume</a><% } %>
+    <% if (cert) { %><a class="btn btn-ghost btn-block" style="margin-top:10px" target="_blank" rel="noopener" href="<%= url('/certificate/' + cert.certificate_uid + '.pdf') %>"><%- icon('award', 16) %> Certificate</a><% } %>
+  </div>
+</div>
+
+<% if (locked) { %>
+  <div class="alert alert-info" role="status"><%- icon('lock', 16) %> <strong>Locked.</strong> Complete the prerequisite course(s) first:
+    <% prereq.forEach(function (p) { %> <a href="<%= url('/course/' + p.id) %>"><%= p.title %></a><% }) %></div>
+<% } %>
+
+<section class="section"><h2>Course content</h2>
+<% if (!modules.length) { %><div class="card empty"><%- brand_icon('video', 120) %><p class="muted">No lessons have been published yet.</p></div><% } %>
+<% modules.forEach(function (m) { const ls = byModule[m.id] || []; if (!ls.length && !staff) return; %>
+  <div class="card flush" style="margin-bottom:14px">
+    <div class="module-title"><%= m.title %></div>
+    <% ls.forEach(function (l) { %>
+      <div class="row between" style="padding:12px 16px;border-bottom:1px solid var(--border)">
+        <div><% if (locked) { %><%- icon('lock', 16) %> <%= l.title %><% } else { %><a href="<%= url('/lesson/' + l.id) %>"><%- icon('play', 16) %> <%= l.title %></a><% } %>
+          <%- l.status !== 'published' ? badge('Draft', 'muted') : '' %></div>
+        <div class="small muted"><%= fdur(parseInt(l.duration_seconds, 10)) %> <%- Number(l.done) ? badge('Done', 'success') : '' %></div>
+      </div>
+    <% }) %>
+  </div>
+<% }) %></section>
+
+<% if (assessments.length) { %>
+<section class="section"><h2>Assessments</h2>
+  <% assessments.forEach(function (a) { %>
+  <div class="card row between" style="margin-bottom:12px">
+    <div><strong><%= a.title %></strong><div class="small muted">Pass mark <%= Number(a.pass_pct) %>% · <%= parseInt(a.used, 10) %>/<%= parseInt(a.max_attempts, 10) || '∞' %> attempts<%= a.best !== null ? ' · Best ' + Number(a.best) + '%' : '' %><%= a.time_limit_minutes ? ' · ' + parseInt(a.time_limit_minutes, 10) + ' min' : '' %></div></div>
+    <div class="row"><%- Number(a.passed) ? badge('Passed', 'success') : '' %><a class="btn btn-sm" href="<%= url('/assessment/' + a.id) %>"><%- icon('check', 16) %> Open</a></div>
+  </div><% }) %></section>
+<% } %>
+
+<% if (enr && enr.status === 'completed') { %>
+<section class="section card"><h2>Rate this course</h2>
+  <form method="post" action="<%= url('/course/' + course.id + '/feedback') %>"><%- csrf_field() %>
+    <div class="row"><div><label for="rating">Rating</label><select id="rating" name="rating" style="width:auto"><% for (let i = 5; i >= 1; i--) { %><option value="<%= i %>"<%- Number(feedback ? feedback.rating : 5) === i ? ' selected' : '' %>><%= i %> / 5</option><% } %></select></div>
+    <div style="flex:1;min-width:220px"><label for="comment">Comments (optional)</label><input id="comment" name="comment" type="text" maxlength="1000" value="<%= (feedback && feedback.comment) || '' %>"></div>
+    <div style="align-self:flex-end"><button class="btn">Submit</button></div></div></form></section>
+<% } %>

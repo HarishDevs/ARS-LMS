@@ -1,0 +1,21 @@
+<% head.title = title; %>
+<div class="row between" style="margin-bottom:14px">
+  <form class="row" method="get" action="<%= url('/admin/users') %>" role="search">
+    <input type="search" name="q" value="<%= q %>" placeholder="Name, email or employee ID" aria-label="Search users" style="min-width:240px">
+    <select name="department" aria-label="Department"><option value="0">All departments</option><% depts.forEach(function (d) { %><option value="<%= parseInt(d.id, 10) %>"<%- dept === Number(d.id) ? ' selected' : '' %>><%= d.name %></option><% }) %></select>
+    <select name="status" aria-label="Status"><option value="">Any status</option><% ['active', 'inactive', 'locked'].forEach(function (st) { %><option<%- status === st ? ' selected' : '' %>><%= st %></option><% }) %></select>
+    <button class="btn btn-ghost"><%- icon('search', 16) %> Filter</button></form>
+  <div class="row"><% if (can('users.import')) { %><a class="btn btn-ghost" href="<%= url('/admin/users/import') %>"><%- icon('upload', 16) %> Import CSV</a><% } %>
+    <% if (can('users.manage')) { %><a class="btn" href="<%= url('/admin/users/new') %>"><%- icon('plus', 16) %> New user</a><% } %></div>
+</div>
+<div class="card flush table-wrap"><table><thead><tr><th>Employee ID</th><th>Name</th><th>Department</th><th>Roles</th><th>Status</th><th>Last sign-in</th><th></th></tr></thead><tbody>
+<% rows.forEach(function (u) { %>
+  <tr><td><%= u.employee_id %></td><td><strong><%= u.name %></strong><div class="small muted"><%= u.email %></div></td><td><%= u.department ?? '—' %><div class="small muted"><%= u.designation ?? '' %></div></td>
+    <td class="small"><%= u.roles ?? '' %></td><td><%- status_badge(u.status) %></td><td class="small"><%= fdatetime(u.last_login_at) %></td>
+    <td><div class="row" style="gap:4px;flex-wrap:nowrap">
+      <a class="btn btn-ghost btn-sm" href="<%= url('/admin/users/' + u.id + '/activity') %>">Activity</a>
+      <% if (can('users.manage')) { %><a class="btn btn-ghost btn-sm" href="<%= url('/admin/users/' + u.id) %>">Edit</a>
+      <form method="post" action="<%= url('/admin/users/' + u.id + '/status') %>"><%- csrf_field() %><input type="hidden" name="status" value="<%= u.status === 'active' ? 'inactive' : 'active' %>"><button class="btn btn-ghost btn-sm"><%= u.status === 'active' ? 'Deactivate' : 'Activate' %></button></form>
+      <form method="post" action="<%= url('/admin/users/' + u.id + '/reset-password') %>" data-confirm="Generate a new temporary password for <%= u.name %>?"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Reset password</button></form><% } %></div></td></tr>
+<% }) %><% if (!rows.length) { %><tr><td colspan="7" class="center muted" style="padding:30px">No users found.</td></tr><% } %></tbody></table></div>
+<%- pager(page, pages, url('/admin/users') + '?' + qs({ q: q, department: dept, status: status }).replace(/^$/, '')) %>

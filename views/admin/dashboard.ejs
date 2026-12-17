@@ -1,0 +1,38 @@
+<% head.title = title; %>
+<div class="stats">
+  <div class="stat"><b><%= parseInt(s.users, 10) || 0 %></b><span class="muted">Active users</span></div>
+  <div class="stat"><b><%= parseInt(s.courses, 10) || 0 %></b><span class="muted">Published courses</span></div>
+  <div class="stat"><b><%= parseInt(s.completions, 10) || 0 %></b><span class="muted">Completions</span></div>
+  <div class="stat"><b><%= s.hours %></b><span class="muted">Learning hours</span></div>
+  <div class="stat accent"><b><%= parseInt(s.certificates, 10) || 0 %></b><span class="muted">Certificates</span></div>
+  <div class="stat"><b><%= s.pass_rate %>%</b><span class="muted">Assessment pass rate</span></div>
+</div>
+
+<div class="tiles" style="margin:20px 0">
+  <% if (can('users.view')) { %><a class="tile" href="<%= url('/admin/users') %>" aria-label="Manage users"><%- brand_icon('users', 130) %></a><% } %>
+  <% if (can('courses.view_all')) { %><a class="tile" href="<%= url('/admin/courses') %>" aria-label="Manage courses"><%- brand_icon('courses', 130) %></a><% } %>
+  <% if (can('reports.view')) { %><a class="tile" href="<%= url('/admin/reports') %>" aria-label="Analytics and reports"><%- brand_icon('analytics', 130) %></a><% } %>
+  <% if (can('roles.manage')) { %><a class="tile" href="<%= url('/admin/roles') %>" aria-label="Roles and permissions"><%- brand_icon('roles', 130) %></a><% } %>
+  <% if (can('settings.manage')) { %><a class="tile" href="<%= url('/admin/settings') %>" aria-label="Settings"><%- brand_icon('settings', 130) %></a><% } %>
+</div>
+
+<div class="grid-2">
+  <div class="card"><h2>Course enrolment</h2>
+    <% if (!top.length) { %><p class="muted">No published courses yet.</p><% } %>
+    <% top.forEach(function (t) { const enrolled = Number(t.enrolled) || 0; const done = Number(t.done) || 0; const p = enrolled ? Math.round(done / enrolled * 100) : 0; %>
+      <div style="margin:10px 0"><div class="row between"><span><%= t.title %></span><span class="small muted"><%= done %>/<%= enrolled %></span></div>
+      <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100"><span style="width:<%= p %>%"></span></div></div>
+    <% }) %></div>
+  <div class="card"><h2>Department completion</h2>
+    <div class="table-wrap"><table><thead><tr><th>Department</th><th>Users</th><th>Completion</th></tr></thead><tbody>
+    <% dept.forEach(function (d) { %><tr><td><%= d.department %></td><td><%= parseInt(d.users, 10) || 0 %></td><td><%= d.completion_pct !== null ? d.completion_pct + '%' : '—' %></td></tr><% }) %></tbody></table></div></div>
+</div>
+
+<div class="grid-2" style="margin-top:20px">
+  <div class="card"><h2>Overdue mandatory training</h2>
+    <% if (!pending.length) { %><p class="muted">Nothing overdue.</p><% } else { %>
+    <div class="table-wrap"><table><tbody><% pending.forEach(function (r) { %><tr><td><%= r.name %></td><td><%= r.course %></td><td><%- badge('Due ' + fdate(r.due_at), 'danger') %></td></tr><% }) %></tbody></table></div><% } %></div>
+  <div class="card"><h2>Recent activity</h2>
+    <% recent.forEach(function (a) { %><div class="small" style="padding:5px 0;border-bottom:1px solid var(--border)"><strong><%= a.action %></strong> <span class="muted">by <%= a.name ?? 'system' %> · <%= fdatetime(a.created_at) %></span></div><% }) %>
+    <% if (media.length) { %><p class="small muted" style="margin-top:10px">Video pipeline: <% media.forEach(function (m) { %><%= m.status %> <%= parseInt(m.c, 10) || 0 %> · <% }) %></p><% } %></div>
+</div>

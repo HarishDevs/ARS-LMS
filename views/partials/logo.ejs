@@ -1,0 +1,14 @@
+<%
+/* Brand logo for the current theme. variant 'light' renders both artworks (CSS shows the right one); 'dark' = always-dark surface. */
+const lv = typeof variant === 'undefined' ? 'light' : variant;
+const lc = typeof cls === 'undefined' ? '' : cls;
+const eagerLogo = typeof eager !== 'undefined' && eager;
+const lsz = brand.get('LOGO_HORIZONTAL_SIZE'); const dsz = brand.get('LOGO_DARK_SIZE');
+const logoAlt = brand.get('APP_FULL_NAME');
+%>
+<% if (lv === 'dark') { %>
+<img class="logo <%= lc %>" src="<%= brand.url('LOGO_DARK') %>" width="<%= dsz[0] %>" height="<%= dsz[1] %>" alt="<%= logoAlt %>" decoding="async"<%- eagerLogo ? ' fetchpriority="high"' : '' %>>
+<% } else { %>
+<img class="logo logo-on-light <%= lc %>" src="<%= brand.url('LOGO_HORIZONTAL') %>" width="<%= lsz[0] %>" height="<%= lsz[1] %>" alt="<%= logoAlt %>" decoding="async"<%- eagerLogo ? ' fetchpriority="high"' : '' %>>
+<img class="logo logo-on-dark <%= lc %>" src="<%= brand.url('LOGO_DARK') %>" width="<%= dsz[0] %>" height="<%= dsz[1] %>" alt="" aria-hidden="true" decoding="async">
+<% } %>

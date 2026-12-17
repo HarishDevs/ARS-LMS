@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<%- include('/partials/head') %>
+</head>
+<body>
+<%- include('/partials/boot') %>
+<a class="skip-link" href="#main">Skip to content</a>
+<div class="auth-wrap">
+  <section class="auth-art" aria-hidden="true">
+    <div>
+      <img src="<%= brand.url('LOGO_PRIMARY') %>" width="<%= brand.get('LOGO_PRIMARY_SIZE')[0] %>" height="<%= brand.get('LOGO_PRIMARY_SIZE')[1] %>" alt="" fetchpriority="high" decoding="async">
+      <p><%= brand.get('APP_FULL_NAME') %><br><strong><%= brand.get('APP_TAGLINE') %></strong></p>
+    </div>
+  </section>
+  <section class="auth-panel">
+    <main id="main" class="auth-card">
+      <picture>
+        <source media="(max-width: 900px)" srcset="<%= brand.url('BANNER_MOBILE') %>">
+        <img class="auth-mobile-banner" src="<%= brand.url('BANNER_MOBILE') %>" width="1280" height="720" alt="" decoding="async">
+      </picture>
+      <a class="brand-link" href="<%= url('/') %>" aria-label="<%= app_name() %>"><%- include('/partials/logo', { variant: 'light', cls: '', eager: true }) %></a>
+      <%- include('/partials/flash') %>
+      <%- content %>
+      <p class="small muted center" style="margin-top:20px">© <%= new Date().getFullYear() %> <%= brand.get('APP_FULL_NAME') %></p>
+    </main>
+  </section>
+</div>
+<script src="<%= asset('assets/js/app.js') %>" defer></script>
+</body>
+</html>

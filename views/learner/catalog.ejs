@@ -1,0 +1,15 @@
+<% head.title = 'My courses'; %>
+<h1>My courses</h1>
+<form class="card row" method="get" action="<%= url('/courses') %>" style="margin-bottom:20px" role="search">
+  <div style="flex:2;min-width:200px"><label for="f-q">Search</label><input id="f-q" type="search" name="q" value="<%= q %>" placeholder="Title, code or keyword"></div>
+  <div style="flex:1;min-width:150px"><label for="f-s">Status</label><select id="f-s" name="status">
+    <% [['', 'All'], ['mandatory', 'Mandatory'], ['not_started', 'Not started'], ['in_progress', 'In progress'], ['completed', 'Completed']].forEach(function (kv) { %><option value="<%= kv[0] %>"<%- status === kv[0] ? ' selected' : '' %>><%= kv[1] %></option><% }) %></select></div>
+  <div style="flex:1;min-width:150px"><label for="f-c">Category</label><select id="f-c" name="category"><option value="0">All</option>
+    <% cats.forEach(function (c) { %><option value="<%= parseInt(c.id, 10) %>"<%- cat === Number(c.id) ? ' selected' : '' %>><%= c.name %></option><% }) %></select></div>
+  <div style="align-self:flex-end"><button class="btn"><%- icon('search', 16) %> Filter</button></div>
+</form>
+<% if (!courses.length) { %>
+  <div class="card empty"><%- brand_icon('courses', 140) %><h3>No courses found</h3><p class="muted">Try a different filter, or ask your administrator to assign courses to you.</p></div>
+<% } else { %>
+  <div class="course-grid"><% courses.forEach(function (c) { %><%- include('/partials/course_card', { c: c }) %><% }) %></div>
+<% } %>

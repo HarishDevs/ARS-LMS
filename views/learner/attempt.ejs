@@ -1,0 +1,11 @@
+<% head.title = a.title; head.scripts = ['assets/js/assessment.js']; %>
+<div class="row between"><h1><%= a.title %></h1>
+  <% if (t.deadline_at) { %><div class="badge badge-warn" id="timer" data-deadline="<%= deadline_ts %>" role="timer" aria-live="off" style="font-size:1rem">--:--</div><% } %></div>
+<form method="post" action="<%= url('/attempt/' + t.id + '/submit') %>" id="attempt-form" class="card"><%- csrf_field() %>
+  <% questions.forEach(function (q, i) { const multi = q.type === 'multiple'; %>
+  <fieldset class="question" style="border:0;padding:16px 0;margin:0">
+    <legend style="font-weight:700;padding:0"><%= i + 1 %>. <%= q.text %> <span class="small muted">(<%= multi ? 'select all that apply' : 'select one' %> · <%= Number(q.points) %> pt)</span></legend>
+    <% q.options.forEach(function (o) { %><label class="check"><input type="<%= multi ? 'checkbox' : 'radio' %>" name="q[<%= parseInt(q.id, 10) %>][]" value="<%= parseInt(o.id, 10) %>"> <%= o.text %></label><% }) %>
+  </fieldset><% }) %>
+  <button class="btn" data-confirm-submit><%- icon('check', 16) %> Submit answers</button>
+</form>

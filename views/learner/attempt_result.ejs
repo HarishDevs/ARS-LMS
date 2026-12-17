@@ -1,0 +1,12 @@
+<% head.title = 'Result'; %>
+<div class="card center" style="max-width:640px;margin:0 auto">
+  <%- brand_icon(Number(t.passed) ? 'certificates' : 'assessments', 130) %>
+  <h1><%= Number(t.passed) ? 'Assessment passed' : (t.status === 'expired' ? 'Attempt expired' : 'Not passed this time') %></h1>
+  <p style="font-size:2.4rem;font-weight:800;margin:0;color:var(--link)"><%= t.score_pct !== null ? Number(t.score_pct) + '%' : '—' %></p>
+  <p class="muted"><%= a.title %> · Pass mark <%= Number(a.pass_pct) %>% · Attempt <%= parseInt(t.attempt_no, 10) %></p>
+  <div class="row" style="justify-content:center"><a class="btn" href="<%= url('/course/' + a.course_id) %>">Back to course</a>
+    <% if (!Number(t.passed)) { %><a class="btn btn-ghost" href="<%= url('/assessment/' + a.id) %>">Retake options</a><% } %></div>
+</div>
+<% if (answers.length) { %><section class="section card"><h2>Review</h2>
+  <% answers.forEach(function (an, i) { %><div class="question"><div class="row between"><strong><%= i + 1 %>. <%= an.text %></strong><%- Number(an.is_correct) ? badge('Correct', 'success') : badge('Incorrect', 'danger') %></div>
+    <% if (an.explanation) { %><p class="muted small"><%= an.explanation %></p><% } %></div><% }) %></section><% } %>

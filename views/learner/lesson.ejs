@@ -1,0 +1,29 @@
+<% head.title = lesson.title; head.scripts = ['assets/vendor/hls.min.js', 'assets/js/player.js']; %>
+<p class="small"><a href="<%= url('/course/' + lesson.course_id) %>">← <%= lesson.course_title %></a></p>
+<div class="player-layout">
+  <div>
+    <div id="player-root" data-base="<%= base_path() %>" data-lesson="<%= parseInt(lesson.id, 10) %>" data-next="<%= next ? url('/lesson/' + next.id) : '' %>" data-csrf="<%= csrf_token() %>">
+      <div class="player-box">
+        <video id="player" controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture crossorigin="use-credentials"></video>
+        <div class="watermark" id="watermark" aria-hidden="true"></div>
+        <div class="player-msg show" id="player-msg" role="status"><div><img src="<%= brand.url('APP_ICON') %>" width="72" height="72" alt="" style="border-radius:16px;margin-bottom:10px"><p id="player-msg-text">Preparing secure playback…</p><button class="btn" id="player-msg-btn" type="button" hidden></button></div></div>
+      </div>
+    </div>
+    <div class="row between" style="margin:14px 0">
+      <h1 style="margin:0"><%= lesson.title %></h1>
+      <div class="row" role="group" aria-label="Playback speed"><span class="small muted">Speed</span>
+        <% ['0.75', '1', '1.25', '1.5', '2'].forEach(function (sp) { %><button type="button" class="btn btn-ghost btn-sm" data-speed="<%= sp %>" aria-pressed="<%= sp === '1' ? 'true' : 'false' %>"><%= sp %>×</button><% }) %></div>
+    </div>
+    <p class="muted"><%- nl2br(lesson.description || '') %></p>
+    <div class="row"><% if (prev) { %><a class="btn btn-ghost" href="<%= url('/lesson/' + prev.id) %>">‹ Previous</a><% } %><% if (next) { %><a class="btn" href="<%= url('/lesson/' + next.id) %>">Next lesson ›</a><% } %></div>
+    <% if (resources.length) { %><div class="card" style="margin-top:18px"><h3>Supporting documents</h3>
+      <% resources.forEach(function (r) { %><div class="row between" style="padding:6px 0"><span><%- icon('log', 16) %> <%= r.title %></span><a class="btn btn-ghost btn-sm" href="<%= url('/resource/' + r.id) %>"><%- icon('download', 16) %> Download</a></div><% }) %></div><% } %>
+  </div>
+  <aside class="card flush playlist" aria-label="Lesson playlist">
+    <% let lastMod = null; playlist.forEach(function (p) { if (lastMod !== p.module_id) { lastMod = p.module_id; %><div class="module-title"><%= p.module_title %></div><% } %>
+      <a href="<%= url('/lesson/' + p.id) %>" aria-current="<%= Number(p.id) === Number(lesson.id) ? 'true' : 'false' %>">
+        <span><%- icon('play', 16) %></span><span style="flex:1"><%= p.title %><br><span class="small muted"><%= fdur(parseInt(p.duration_seconds, 10)) %></span></span>
+        <span class="done-mark" <%- Number(p.done) ? '' : 'hidden' %>><%- icon('check', 18) %></span></a>
+    <% }) %>
+  </aside>
+</div>
