@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 1.1.3
+- `ADMIN_RESET` no longer forces a password change: `ADMIN_PASSWORD` is the password you sign in with.
+
 ## 1.1.2
 - Admin recovery: `ADMIN_RESET=true` sets the `ADMIN_EMAIL` password to `ADMIN_PASSWORD` at startup, once per password.
 

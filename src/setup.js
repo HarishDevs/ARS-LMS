@@ -61,7 +61,8 @@ async function ensureAdmin() {
 
 /**
  * Recovery for a lost or unknown admin password: with the ADMIN_RESET=true secret, give the ADMIN_EMAIL account
- * the ADMIN_PASSWORD (creating the account if needed) and Super Admin rights. Each email+password pair is applied
+ * the ADMIN_PASSWORD (creating the account if needed) and Super Admin rights. No forced change afterwards: whoever
+ * set the secret chose the password. Each email+password pair is applied
  * once, so a forgotten ADMIN_RESET never undoes a password the admin changes later.
  */
 async function resetAdmin() {
@@ -78,7 +79,7 @@ async function resetAdmin() {
   const Auth = require('./services/auth');
   await Db.transaction(async () => {
     let id = await Db.val('SELECT id FROM users WHERE email = ?', [email]);
-    const fields = { password_hash: Auth.hashPassword(password), must_change_password: 1, status: 'active' };
+    const fields = { password_hash: Auth.hashPassword(password), must_change_password: 0, status: 'active' };
     if (id) {
       await Db.update('users', fields, 'id = ?', [id]);
       await Auth.revokeAllSessions(id);
