@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const { spawn, spawnSync } = require('child_process');
 const Db = require('../core/db');
 const Env = require('../core/env');
+const Logger = require('../core/logger');
 const Settings = require('./settings');
 
 const VIDEO = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska' };
@@ -52,17 +53,45 @@ function move(tmp, dest) {
 }
 const sha256File = (p) => new Promise((res, rej) => { const h = crypto.createHash('sha256'); fs.createReadStream(p).on('data', (d) => h.update(d)).on('end', () => res(h.digest('hex'))).on('error', rej); });
 
+/** Length of an MP4/MOV in seconds, read from its moov/mvhd box, so no FFmpeg is needed. 0 = unknown (WebM, MKV, damaged). */
+function mp4Duration(file) {
+  const fd = fs.openSync(file, 'r');
+  try {
+    const head = Buffer.alloc(16);
+    let pos = 0; let end = fs.fstatSync(fd).size;
+    while (pos + 8 <= end) {
+      fs.readSync(fd, head, 0, 16, pos);
+      let size = head.readUInt32BE(0); let header = 8;
+      const type = head.toString('latin1', 4, 8);
+      if (size === 1) { size = Number(head.readBigUInt64BE(8)); header = 16; } else if (size === 0) size = end - pos;
+      if (size < header) return 0;
+      if (type === 'moov') { end = pos + size; pos += header; continue; } // look inside
+      if (type === 'mvhd') {
+        const b = Buffer.alloc(32);
+        fs.readSync(fd, b, 0, 32, pos + header);
+        const v1 = b[0] === 1;
+        const scale = b.readUInt32BE(v1 ? 20 : 12);
+        const length = v1 ? Number(b.readBigUInt64BE(24)) : b.readUInt32BE(16);
+        return scale ? Math.round(length / scale) : 0;
+      }
+      pos += size;
+    }
+    return 0;
+  } catch (_) { return 0; } finally { fs.closeSync(fd); }
+}
+
 async function storeVideo(file, orgId, userId) {
   const v = validate(file, VIDEO, (await Settings.int('upload.max_video_mb', 500)) * 1048576);
   if (!v.ok) { cleanup(file); return { ok: false, error: v.error }; }
   const rel = 'videos/' + crypto.randomBytes(16).toString('hex') + '.' + v.ext;
   move(file.path, path.join(root(), rel));
+  const duration = mp4Duration(path.join(root(), rel));
   const id = await Db.insert('media_assets', {
     organization_id: orgId, original_name: path.basename(String(file.originalname)).slice(0, 255), storage_path: rel, mime_type: v.mime,
-    size_bytes: file.size, sha256: await sha256File(path.join(root(), rel)), status: 'queued', created_by: userId,
+    size_bytes: file.size, sha256: await sha256File(path.join(root(), rel)), status: 'queued', created_by: userId, duration_seconds: duration,
   });
   await Db.insert('media_processing_jobs', { media_asset_id: id });
-  return { ok: true, id };
+  return { ok: true, id, duration };
 }
 
 /** Resource / caption / thumbnail. @returns {ok, error?, path?, mime?, size?} */
@@ -119,7 +148,9 @@ function runFfmpeg(args) {
 
 /** Worker: transcode one queued asset to AES-128 HLS (or fall back to the protected file stream without FFmpeg). */
 async function processNext() {
-  const job = await Db.one("SELECT j.id, j.media_asset_id, m.storage_path FROM media_processing_jobs j JOIN media_assets m ON m.id = j.media_asset_id WHERE j.status = 'queued' ORDER BY j.id LIMIT 1");
+  // Preview and published copies share one database but not their files: leave a job to the copy that has the file.
+  const queued = await Db.all("SELECT j.id, j.media_asset_id, m.storage_path, j.created_at < (UTC_TIMESTAMP() - INTERVAL 1 HOUR) AS stale FROM media_processing_jobs j JOIN media_assets m ON m.id = j.media_asset_id WHERE j.status = 'queued' ORDER BY j.id LIMIT 50");
+  const job = queued.find((q) => resolve(q.storage_path) || Number(q.stale));
   if (!job) return null;
   await Db.exec("UPDATE media_processing_jobs SET status='running', attempts = attempts + 1, started_at = UTC_TIMESTAMP() WHERE id = ?", [job.id]);
   await Db.exec("UPDATE media_assets SET status='processing' WHERE id = ?", [job.media_asset_id]);
@@ -151,10 +182,18 @@ async function processNext() {
     await Db.update('media_processing_jobs', { status: 'done', finished_at: nowStr(), log }, 'id = ?', [job.id]);
     return { id: job.media_asset_id, status: 'ready' };
   } catch (e) {
+    // Conversion failed (some hosts ship a limited FFmpeg). A browser-playable original is still served through the protected stream.
+    if (resolve(job.storage_path) && /\.(mp4|webm)$/i.test(job.storage_path)) {
+      Logger.error('video_conversion_failed', { media: job.media_asset_id, err: e.message });
+      fs.rmSync(path.join(root(), 'hls/' + job.media_asset_id), { recursive: true, force: true });
+      await Db.update('media_assets', { status: 'ready', hls_path: null, hls_key_enc: null, error_message: null }, 'id = ?', [job.media_asset_id]);
+      await Db.update('media_processing_jobs', { status: 'done', finished_at: nowStr(), log: (log + '\n' + e.message + '\nServed via protected file stream (no HLS encryption).').slice(-60000) }, 'id = ?', [job.id]);
+      return { id: job.media_asset_id, status: 'ready' };
+    }
     await Db.update('media_assets', { status: 'failed', error_message: String(e.message).slice(0, 500) }, 'id = ?', [job.media_asset_id]);
     await Db.update('media_processing_jobs', { status: 'failed', finished_at: nowStr(), log: log + '\n' + e.message }, 'id = ?', [job.id]);
     return { id: job.media_asset_id, status: 'failed', error: e.message };
   }
 }
 
-module.exports = { VIDEO_MIMES, DOC_MIMES, IMAGE_MIMES, root, validate, storeVideo, storeFile, cleanup, resolve, encryptKey, decryptKey, ffmpegAvailable, processNext };
+module.exports = { mp4Duration, VIDEO_MIMES, DOC_MIMES, IMAGE_MIMES, root, validate, storeVideo, storeFile, cleanup, resolve, encryptKey, decryptKey, ffmpegAvailable, processNext };

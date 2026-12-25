@@ -3,6 +3,13 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 1.2.1
+- A failed video conversion no longer blocks MP4/WebM playback; the original is streamed (protected, not HLS-encrypted).
+- A preview or published copy only converts videos whose file it actually has.
+- Video length is read from MP4/MOV files, so it shows without FFmpeg.
+- No false "moved to another device" message when a video ends.
+- Text boxes without a type are styled like the others.
+
 ## 1.2.0
 - Lesson uploads show progress and errors; large uploads are no longer cut off after 5 minutes.
 - The upload form shows the real size limit.

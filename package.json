@@ -1,6 +1,6 @@
 {
   "name": "ars-lms",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "description": "ARS LMS - Learning Management System (Node.js)",
   "main": "app.js",
   "private": true,

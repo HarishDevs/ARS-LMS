@@ -250,7 +250,7 @@ module.exports = {
     if (!l || !can(req, 'media.upload')) return res.forbidden();
     const r = await Media.storeVideo(req.file, orgId(req), uid(req));
     if (!r.ok) { res.flash('error', r.error); return res.go('/admin/lessons/' + l.id); }
-    await Db.update('lessons', { media_asset_id: r.id, duration_seconds: 0 }, 'id = ?', [l.id]);
+    await Db.update('lessons', { media_asset_id: r.id, duration_seconds: r.duration }, 'id = ?', [l.id]);
     await audit(req, 'lesson.video', 'lesson', l.id, { media: r.id });
     res.flash('success', 'Video uploaded and queued for secure processing. It is playable immediately; HLS encryption finishes in the background.');
     return res.go('/admin/lessons/' + l.id);

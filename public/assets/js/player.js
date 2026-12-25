@@ -61,7 +61,7 @@
   function beat() { send('heartbeat'); }
 
   video.addEventListener('play', function () { playingSince = Date.now(); send('play'); });
-  video.addEventListener('pause', function () { send('pause'); playingSince = 0; });
+  video.addEventListener('pause', function () { if (video.ended) return; send('pause'); playingSince = 0; });
   video.addEventListener('seeking', function () { var d = Math.abs(video.currentTime - lastT); if (d > 2) send('seek'); });
   video.addEventListener('timeupdate', function () { lastT = video.currentTime; });
   video.addEventListener('ratechange', function () { send('rate'); });
