@@ -4,12 +4,27 @@ const Env = require('../core/env');
 const Logger = require('../core/logger');
 const Settings = require('./settings');
 
+/** GoDaddy Node.js Hosting blocks outbound SMTP; its containers expose this loopback-only email gateway instead. */
+const GATEWAY = 'http://127.0.0.1:2525/api/email/send';
+
+/** `from` is left out on purpose: the gateway picks the app's verified sender and rejects any other. */
+async function sendViaGateway({ to, subject, text, replyTo }) {
+  const res = await fetch(GATEWAY, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ to: [to], subject, text, ...(replyTo ? { replyTo } : {}) }),
+    signal: AbortSignal.timeout(30000),
+  });
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok || !body.success) throw new Error('email gateway: ' + (body.error || 'HTTP ' + res.status));
+}
+
 let transport = null;
 function getTransport() {
   if (transport) return transport;
   const nodemailer = require('nodemailer');
   transport = nodemailer.createTransport({
-    host: Env.get('SMTP_HOST', 'localhost'),
+    host: Env.get('SMTP_HOST'),
     port: Env.int('SMTP_PORT', 587),
     secure: Env.bool('SMTP_SECURE', false), // true for port 465
     auth: Env.get('SMTP_USER') ? { user: Env.get('SMTP_USER'), pass: Env.get('SMTP_PASS', '') } : undefined,
@@ -40,7 +55,9 @@ async function mail(to, subject, text) {
   const fromEmail = clean(await Settings.get('mail.from_email', 'no-reply@example.com'));
   const fromName = clean(await Settings.get('mail.from_name', await Settings.appName()));
   try {
-    await getTransport().sendMail({ from: `"${fromName.replace(/"/g, '')}" <${fromEmail}>`, to, subject: clean(subject), text });
+    // SMTP_HOST set = your own mail server (cPanel, VPS, local). Not set = GoDaddy's gateway.
+    if (Env.get('SMTP_HOST')) await getTransport().sendMail({ from: `"${fromName.replace(/"/g, '')}" <${fromEmail}>`, to, subject: clean(subject), text });
+    else await sendViaGateway({ to, subject: clean(subject), text, replyTo: /@example\.com$/i.test(fromEmail) ? '' : fromEmail });
     return true;
   } catch (e) { Logger.error('mail_failed', { to, err: e.message }); return false; }
 }

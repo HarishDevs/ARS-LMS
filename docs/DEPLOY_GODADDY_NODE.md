@@ -96,7 +96,9 @@ With `TRUST_PROXY=true` the app marks cookies `Secure` and sends HSTS only over 
 
 ## 6. Email
 
-Set these variables and restart (use your mailbox from cPanel > Email Accounts, or any SMTP provider):
+On GoDaddy **Node.js Hosting** (the Git-deploy product) outbound SMTP is blocked: set `MAIL_DISABLED=false`, leave `SMTP_HOST` unset, and the app uses the platform's email gateway. The "from" address is chosen by GoDaddy; Admin > Settings "from email" is used as Reply-To.
+
+On cPanel or other hosts, set these variables and restart (use your mailbox from cPanel > Email Accounts, or any SMTP provider):
 
 ```
 MAIL_DISABLED=false
