@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 1.1.1
+- Fixes the database login on GoDaddy (`PUBLIC_KEY_RETRIEVAL_NOT_ALLOWED`): encryption is negotiated automatically.
+
 ## 1.1.0
 - Creates and updates database tables at startup; optional first admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
 - Reads GoDaddy's `DB_PASSWORD`; optional `DB_SSL`.

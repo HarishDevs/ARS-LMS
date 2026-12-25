@@ -11,19 +11,38 @@ const Env = require('./env');
 const als = new AsyncLocalStorage();
 let pool = null;
 
-/** DB_SSL=true encrypts the connection (some managed MySQL servers require it). DB_SSL_VERIFY=false accepts a self-signed certificate. */
-const tls = () => (Env.bool('DB_SSL') ? { ssl: { rejectUnauthorized: Env.bool('DB_SSL_VERIFY', true) } } : {});
+const target = () => ({
+  host: Env.get('DB_HOST', '127.0.0.1'), port: Env.int('DB_PORT', 3306), database: Env.get('DB_NAME', 'ars_lms'),
+  user: Env.get('DB_USER', ''), password: Env.dbPassword(), charset: 'utf8mb4',
+});
 
-function getPool() {
+/**
+ * How to secure the connection. DB_SSL=true: TLS required (certificate checked unless DB_SSL_VERIFY=false).
+ * DB_SSL=false: plain. Not set (default, like the MySQL client's "preferred"): TLS if the server offers it,
+ * otherwise plain with public-key retrieval, which MySQL 8 caching_sha2_password logins need without TLS.
+ */
+let securityPromise = null;
+function security() {
+  if (Env.get('DB_SSL') !== null) return Promise.resolve(Env.bool('DB_SSL') ? { ssl: { rejectUnauthorized: Env.bool('DB_SSL_VERIFY', true) } } : {});
+  if (!securityPromise) {
+    const ssl = { rejectUnauthorized: false };
+    securityPromise = mysql.createConnection({ ...target(), ssl })
+      .then(async (c) => { await c.end(); return { ssl }; })
+      .catch((e) => {
+        if (e.code === 'HANDSHAKE_NO_SSL_SUPPORT') return { allowPublicKeyRetrieval: true };
+        securityPromise = null; // unreachable, wrong password...: probe again next time
+        throw e;
+      });
+  }
+  return securityPromise;
+}
+
+async function getPool() {
+  const secure = await security();
   if (!pool) {
     pool = mysql.createPool({
-      ...tls(),
-      host: Env.get('DB_HOST', '127.0.0.1'),
-      port: Env.int('DB_PORT', 3306),
-      database: Env.get('DB_NAME', 'ars_lms'),
-      user: Env.get('DB_USER', ''),
-      password: Env.dbPassword(),
-      charset: 'utf8mb4',
+      ...target(),
+      ...secure,
       timezone: 'Z',
       dateStrings: true,
       connectionLimit: Env.int('DB_POOL', 8),
@@ -40,14 +59,15 @@ function norm(params) {
   return (params || []).map((v) => (v === undefined ? null : typeof v === 'boolean' ? (v ? 1 : 0) : v));
 }
 
-function runner() {
+async function runner() {
   const store = als.getStore();
   return store ? store.conn : getPool();
 }
 
 /** Returns [rows|ResultSetHeader]. */
 async function q(sql, params = []) {
-  const [res] = await runner().query(sql, norm(params));
+  const db = await runner();
+  const [res] = await db.query(sql, norm(params));
   return res;
 }
 const all = async (sql, params = []) => q(sql, params);
@@ -90,7 +110,7 @@ async function update(table, data, where, whereParams = []) {
 
 async function transaction(fn) {
   if (als.getStore()) return fn(); // already inside one
-  const conn = await getPool().getConnection();
+  const conn = await (await getPool()).getConnection();
   try {
     await conn.beginTransaction();
     const r = await als.run({ conn }, fn);
@@ -113,11 +133,7 @@ async function close() {
 
 /** A dedicated multi-statement connection (migrations only). */
 async function rawConnection() {
-  return mysql.createConnection({
-    ...tls(),
-    host: Env.get('DB_HOST', '127.0.0.1'), port: Env.int('DB_PORT', 3306), database: Env.get('DB_NAME', 'ars_lms'),
-    user: Env.get('DB_USER', ''), password: Env.dbPassword(), charset: 'utf8mb4', multipleStatements: true,
-  });
+  return mysql.createConnection({ ...target(), ...(await security()), multipleStatements: true });
 }
 
 module.exports = { q, all, one, val, exec, insert, update, transaction, in: inList, close, getPool, rawConnection };
