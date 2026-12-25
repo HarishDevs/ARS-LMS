@@ -5,6 +5,7 @@
  */
 const fs = require('fs');
 const path = require('path');
+const crypto = require('crypto');
 const Env = require('./core/env');
 const Db = require('./core/db');
 const Logger = require('./core/logger');
@@ -58,6 +59,41 @@ async function ensureAdmin() {
   Logger.info('admin_created: remove the ADMIN_PASSWORD secret after your first sign-in');
 }
 
+/**
+ * Recovery for a lost or unknown admin password: with the ADMIN_RESET=true secret, give the ADMIN_EMAIL account
+ * the ADMIN_PASSWORD (creating the account if needed) and Super Admin rights. Each email+password pair is applied
+ * once, so a forgotten ADMIN_RESET never undoes a password the admin changes later.
+ */
+async function resetAdmin() {
+  if (!Env.bool('ADMIN_RESET')) return;
+  const email = String(Env.get('ADMIN_EMAIL', '')).trim();
+  const password = String(Env.get('ADMIN_PASSWORD', ''));
+  if (!email || !password) return Logger.error('admin_not_reset: add the ADMIN_EMAIL and ADMIN_PASSWORD secrets');
+  const errors = require('./core/validator').passwordErrors(password);
+  if (errors.length) return Logger.error('admin_not_reset: ADMIN_PASSWORD is too weak', { errors });
+  const mark = crypto.createHmac('sha256', String(Env.get('APP_KEY', ''))).update(email.toLowerCase() + '\n' + password).digest('hex');
+  if (await Db.val("SELECT setting_value FROM settings WHERE setting_key = 'admin.reset_applied'") === mark) {
+    return Logger.info('admin_reset_already_done: remove the ADMIN_RESET secret');
+  }
+  const Auth = require('./services/auth');
+  await Db.transaction(async () => {
+    let id = await Db.val('SELECT id FROM users WHERE email = ?', [email]);
+    const fields = { password_hash: Auth.hashPassword(password), must_change_password: 1, status: 'active' };
+    if (id) {
+      await Db.update('users', fields, 'id = ?', [id]);
+      await Auth.revokeAllSessions(id);
+    } else {
+      let org = Number(await Db.val('SELECT id FROM organizations ORDER BY id LIMIT 1'));
+      if (!org) org = await Db.insert('organizations', { name: 'ARS Steels', slug: 'ars-steels' });
+      const taken = await Db.val("SELECT id FROM users WHERE employee_id = 'ADMIN001'");
+      id = await Db.insert('users', { organization_id: org, employee_id: taken ? 'ADMIN' + Date.now() : 'ADMIN001', name: Env.get('ADMIN_NAME', 'Administrator'), email, ...fields });
+    }
+    await Db.exec("INSERT IGNORE INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug IN ('super_admin','learner')", [id]);
+    await Db.exec("INSERT INTO settings (setting_key, setting_value) VALUES ('admin.reset_applied', ?) ON DUPLICATE KEY UPDATE setting_value = VALUES(setting_value)", [mark]);
+  });
+  Logger.info('admin_password_reset: sign in, then remove the ADMIN_RESET and ADMIN_PASSWORD secrets');
+}
+
 async function run() {
   const conn = await Db.rawConnection();
   try {
@@ -66,8 +102,9 @@ async function run() {
     const applied = await migrateUp(conn);
     await seed();
     await ensureAdmin();
+    await resetAdmin();
     Logger.info('database_ready', { applied });
   } finally { await conn.end(); } // closing the connection releases the lock
 }
 
-module.exports = { run, migrateUp, seed, ensureAdmin };
+module.exports = { run, migrateUp, seed, ensureAdmin, resetAdmin };
