@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 1.2.2
+- MP4/WebM videos whose conversion failed earlier now play without pressing Retry.
+- A missing video file is reported as such.
+
 ## 1.2.1
 - A failed video conversion no longer blocks MP4/WebM playback; the original is streamed (protected, not HLS-encrypted).
 - A preview or published copy only converts videos whose file it actually has.

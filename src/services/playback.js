@@ -4,6 +4,7 @@ const Db = require('../core/db');
 const Env = require('../core/env');
 const Settings = require('./settings');
 const AccessPolicy = require('./accesspolicy');
+const Media = require('./media');
 const VideoTokens = require('./videotokens');
 const { nowStr, nowSec, utcSec, randomHex } = require('../core/util');
 
@@ -24,7 +25,7 @@ const fail = (status, code, message) => ({ ok: false, status, code, message });
 
 async function authorize(user, lessonId, req, takeover = false) {
   const lesson = await Db.one(
-    `SELECT l.*, m.status AS media_status, m.hls_path, m.duration_seconds AS media_duration
+    `SELECT l.*, m.status AS media_status, m.hls_path, m.storage_path, m.duration_seconds AS media_duration
      FROM lessons l LEFT JOIN media_assets m ON m.id = l.media_asset_id WHERE l.id = ?`, [lessonId]);
   if (!lesson) return fail(404, 'not_found', 'Lesson not found.');
   const access = await AccessPolicy.checkCourse(user, Number(lesson.course_id), req.ip, lessonId);
@@ -32,7 +33,14 @@ async function authorize(user, lessonId, req, takeover = false) {
   const staff = access.reason === 'staff_preview';
   if (lesson.status !== 'published' && !staff) return fail(403, 'lesson_unavailable', 'This lesson is not published.');
   if (!lesson.media_asset_id) return fail(404, 'no_video', 'This lesson has no video yet.');
-  if (!['ready', 'uploaded', 'queued', 'processing'].includes(lesson.media_status)) return fail(409, 'media_failed', 'Video processing failed. Contact your administrator.');
+  // A converted copy (HLS) needs no original; everything else is played from the uploaded file.
+  const hasOriginal = !!Media.resolve(lesson.storage_path);
+  if (!(lesson.media_status === 'ready' && lesson.hls_path) && !hasOriginal) {
+    return fail(409, 'media_missing', 'The video file is no longer on the server. Ask your administrator to upload it again.');
+  }
+  // A failed conversion still leaves an MP4/WebM original that browsers can play.
+  const playable = ['ready', 'uploaded', 'queued', 'processing'].includes(lesson.media_status) || /\.(mp4|webm)$/i.test(lesson.storage_path);
+  if (!playable) return fail(409, 'media_failed', 'Video processing failed. Upload the video as MP4.');
 
   const max = Math.max(1, await Settings.int('video.max_concurrent', 1));
   const active = await Db.all('SELECT id FROM video_sessions WHERE user_id = ? AND ended_at IS NULL AND last_heartbeat_at > (UTC_TIMESTAMP() - INTERVAL ? SECOND)', [user.id, LIVE_SECONDS]);
