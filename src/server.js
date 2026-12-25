@@ -64,11 +64,17 @@ function createApp() {
   return app;
 }
 
-function start() {
+async function start() {
+  const configured = !require('./core/config').problems().length;
+  // Create/update the tables before serving. A failed setup stops the start, so a half-applied schema is never served.
+  if (configured) {
+    try { await require('./setup').run(); }
+    catch (e) { Logger.error('database_setup_failed', { code: e && e.code, err: e && e.message }); process.exit(1); }
+  }
   const app = createApp();
   const port = Env.int('PORT', 3000);
   const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port }));
-  if (Env.bool('INLINE_WORKER') && !require('./core/config').problems().length) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
+  if (Env.bool('INLINE_WORKER') && configured) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
   return server;
 }
 

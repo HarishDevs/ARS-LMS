@@ -20,7 +20,12 @@ function load(file = path.join(ROOT, '.env')) {
 
 function get(key, def = null) {
   const v = process.env[key];
-  return v === undefined || v === '' ? def : v;
+  return v === undefined || v === '' || v.startsWith('PASTE_') ? def : v; // PASTE_* = unfilled template value
+}
+
+/** GoDaddy's managed MySQL injects DB_PASSWORD; DB_PASS is kept for other hosts and local .env files. */
+function dbPassword() {
+  return get('DB_PASSWORD') || get('DB_PASS', '');
 }
 
 function bool(key, def = false) {
@@ -39,4 +44,4 @@ function basePath() {
   return String(get('APP_BASE_PATH', '')).replace(/\/+$/, '');
 }
 
-module.exports = { ROOT, load, get, bool, int, basePath };
+module.exports = { ROOT, load, dbPassword, get, bool, int, basePath };

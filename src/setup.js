@@ -1,0 +1,73 @@
+'use strict';
+/**
+ * Database setup: migrations, seed, first admin. GoDaddy Node.js Hosting only runs install/build/start,
+ * so start() calls run(). Safe to repeat and safe when preview and publish boot at once (MySQL named lock).
+ */
+const fs = require('fs');
+const path = require('path');
+const Env = require('./core/env');
+const Db = require('./core/db');
+const Logger = require('./core/logger');
+
+const DIR = path.join(Env.ROOT, 'database', 'migrations');
+
+async function migrateUp(conn) {
+  await conn.query('CREATE TABLE IF NOT EXISTS schema_migrations (name VARCHAR(100) PRIMARY KEY, applied_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP) ENGINE=InnoDB');
+  const applied = (await conn.query('SELECT name FROM schema_migrations'))[0].map((r) => r.name);
+  const pending = fs.readdirSync(DIR).filter((f) => f.endsWith('.up.sql')).map((f) => f.replace('.up.sql', '')).sort().filter((n) => !applied.includes(n));
+  for (const n of pending) {
+    await conn.query(fs.readFileSync(path.join(DIR, n + '.up.sql'), 'utf8'));
+    await conn.query('INSERT INTO schema_migrations (name) VALUES (?)', [n]);
+  }
+  return pending;
+}
+
+/** Idempotent: permission catalogue, default roles + matrix, default settings. Never resets existing roles. */
+async function seed() {
+  const cfg = require('../config/permissions');
+  const Settings = require('./services/settings');
+  await Db.transaction(async () => {
+    for (const [key, [module_, label]] of Object.entries(cfg.permissions)) {
+      await Db.exec('INSERT INTO permissions (perm_key, module, label) VALUES (?,?,?) ON DUPLICATE KEY UPDATE module = VALUES(module), label = VALUES(label)', [key, module_, label]);
+    }
+    for (const [slug, [name, desc, isSuper, perms]] of Object.entries(cfg.roles)) {
+      if (await Db.val('SELECT id FROM roles WHERE slug = ?', [slug])) continue; // admins may have customised it
+      const rid = await Db.insert('roles', { slug, name, description: desc, is_system: 1, is_super: isSuper ? 1 : 0 });
+      for (const p of perms) await Db.exec('INSERT IGNORE INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE perm_key = ?', [rid, p]);
+    }
+    for (const [k, v] of Object.entries(Settings.defaults)) await Db.exec('INSERT IGNORE INTO settings (setting_key, setting_value) VALUES (?,?)', [k, v]);
+  });
+  return { permissions: Object.keys(cfg.permissions).length, roles: Object.keys(cfg.roles).length };
+}
+
+/** First Super Admin from the ADMIN_EMAIL / ADMIN_PASSWORD secrets; only when none exists. The password is never logged. */
+async function ensureAdmin() {
+  if (Number(await Db.val('SELECT COUNT(*) FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE r.is_super = 1'))) return;
+  const email = String(Env.get('ADMIN_EMAIL', '')).trim();
+  const password = String(Env.get('ADMIN_PASSWORD', ''));
+  if (!email || !password) return Logger.error('no_admin_yet: add the ADMIN_EMAIL and ADMIN_PASSWORD secrets, then restart');
+  const errors = require('./core/validator').passwordErrors(password);
+  if (errors.length) return Logger.error('admin_not_created: ADMIN_PASSWORD is too weak', { errors });
+  const Auth = require('./services/auth');
+  await Db.transaction(async () => {
+    let org = Number(await Db.val('SELECT id FROM organizations ORDER BY id LIMIT 1'));
+    if (!org) org = await Db.insert('organizations', { name: 'ARS Steels', slug: 'ars-steels' });
+    const id = await Db.insert('users', { organization_id: org, employee_id: 'ADMIN001', name: Env.get('ADMIN_NAME', 'Administrator'), email, password_hash: Auth.hashPassword(password), must_change_password: 1 });
+    await Db.exec("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug IN ('super_admin','learner')", [id]);
+  });
+  Logger.info('admin_created: remove the ADMIN_PASSWORD secret after your first sign-in');
+}
+
+async function run() {
+  const conn = await Db.rawConnection();
+  try {
+    const [[row]] = await conn.query("SELECT GET_LOCK('ars_lms_setup', 60) AS ok");
+    if (Number(row.ok) !== 1) throw new Error('Could not get the database setup lock');
+    const applied = await migrateUp(conn);
+    await seed();
+    await ensureAdmin();
+    Logger.info('database_ready', { applied });
+  } finally { await conn.end(); } // closing the connection releases the lock
+}
+
+module.exports = { run, migrateUp, seed, ensureAdmin };

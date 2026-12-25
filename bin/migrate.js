@@ -9,6 +9,7 @@
 const fs = require('fs');
 const path = require('path');
 const { Db } = require('./_boot');
+const { migrateUp } = require('../src/setup');
 const dir = path.join(__dirname, '..', 'database', 'migrations');
 
 (async () => {
@@ -19,14 +20,8 @@ const dir = path.join(__dirname, '..', 'database', 'migrations');
     const applied = (await conn.query('SELECT name FROM schema_migrations ORDER BY name'))[0].map((r) => r.name);
     const all = fs.readdirSync(dir).filter((f) => f.endsWith('.up.sql')).map((f) => f.replace('.up.sql', '')).sort();
     if (cmd === 'up') {
-      const pending = all.filter((n) => !applied.includes(n));
-      if (!pending.length) console.log('Nothing to migrate.');
-      for (const n of pending) {
-        process.stdout.write(`Applying ${n} ... `);
-        await conn.query(fs.readFileSync(path.join(dir, n + '.up.sql'), 'utf8'));
-        await conn.query('INSERT INTO schema_migrations (name) VALUES (?)', [n]);
-        console.log('ok');
-      }
+      const done = await migrateUp(conn);
+      console.log(done.length ? 'Applied: ' + done.join(', ') : 'Nothing to migrate.');
     } else if (cmd === 'down') {
       const n = Math.max(1, parseInt(process.argv[3], 10) || 1);
       for (const name of [...applied].reverse().slice(0, n)) {

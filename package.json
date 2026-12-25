@@ -8,7 +8,9 @@
     "node": ">=18"
   },
   "scripts": {
+    "build": "echo build",
     "start": "node app.js",
+    "dev": "node app.js",
     "migrate": "node bin/migrate.js up",
     "seed": "node bin/seed.js",
     "worker": "node bin/worker.js",
