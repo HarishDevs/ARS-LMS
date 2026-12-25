@@ -58,7 +58,8 @@ function goto(res, p) { return res.redirect(/^https?:/.test(p) ? p : Env.basePat
 
 /** Response helpers used by controllers. */
 function responders(req, res, next) {
-  res.go = (p) => goto(res, p);
+  // The upload progress script (X-Upload) needs the target as data, so the flash message survives until it navigates there.
+  res.go = (p) => (req.headers['x-upload'] ? res.json({ redirect: /^https?:/.test(p) ? p : Env.basePath() + '/' + String(p).replace(/^\/+/, '') }) : goto(res, p));
   res.flash = (type, msg) => { (req.session.flash ||= []).push({ type, msg }); };
   res.ok = (data = null, meta = null) => { res.set('Cache-Control', 'no-store'); res.json(meta ? { ok: true, data, meta } : { ok: true, data }); };
   res.fail = (code, message, status = 400, details = null) => {

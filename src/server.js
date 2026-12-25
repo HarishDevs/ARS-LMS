@@ -90,6 +90,7 @@ function start() {
   const app = createApp();
   const port = Env.int('PORT', 3000);
   const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port, version: VERSION }));
+  server.requestTimeout = 60 * 60 * 1000; // Node's 5-minute default cuts off large video uploads on slow connections
   if (configured) setupDatabase(); // creates/updates tables; requests get 503 until it succeeds
   if (Env.bool('INLINE_WORKER') && configured) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
   return server;

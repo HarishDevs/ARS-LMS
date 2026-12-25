@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 1.2.0
+- Lesson uploads show progress and errors; large uploads are no longer cut off after 5 minutes.
+- The upload form shows the real size limit.
+
 ## 1.1.3
 - `ADMIN_RESET` no longer forces a password change: `ADMIN_PASSWORD` is the password you sign in with.
 

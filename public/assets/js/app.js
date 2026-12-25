@@ -18,6 +18,42 @@
     box.appendChild(t); setTimeout(function () { t.remove(); }, 5000);
   };
 
+  // File uploads: show progress (a large video can take several minutes)
+  $$('form[data-upload]').forEach(function (form) {
+    form.addEventListener('submit', function (ev) {
+      ev.preventDefault();
+      var input = $('input[type=file]', form), button = $('button', form), max = +form.getAttribute('data-upload');
+      var box = $('.upload-status', form);
+      if (!box) {
+        box = document.createElement('div'); box.className = 'upload-status'; box.setAttribute('role', 'status');
+        box.appendChild(document.createElement('progress')); box.appendChild(document.createElement('p'));
+        form.appendChild(box);
+      }
+      var bar = box.firstChild, text = box.lastChild;
+      bar.max = 100; bar.value = 0; bar.style.width = '100%';
+      function stop(msg) { text.textContent = msg; button.disabled = false; bar.hidden = true; }
+      if (max && input.files[0] && input.files[0].size > max * 1048576) return stop('This file is larger than the ' + max + ' MB limit.');
+      var xhr = new XMLHttpRequest();
+      xhr.open('POST', form.action);
+      xhr.setRequestHeader('Accept', 'application/json');
+      xhr.setRequestHeader('X-Upload', '1');
+      xhr.upload.onprogress = function (e) {
+        if (!e.lengthComputable) return;
+        var pct = Math.floor(e.loaded / e.total * 100);
+        bar.value = pct;
+        text.textContent = pct < 100 ? 'Uploading ' + pct + '%. Keep this page open.' : 'Saving the file…';
+      };
+      xhr.onload = function () {
+        var r = null; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+        if (r && r.redirect) return location.assign(r.redirect);
+        stop('Upload failed (' + xhr.status + '). ' + ((r && r.error && r.error.message) || 'The server did not accept the file.'));
+      };
+      xhr.onerror = function () { stop('Upload failed: the connection was interrupted. Try again.'); };
+      button.disabled = true; bar.hidden = false; text.textContent = 'Starting upload…';
+      xhr.send(new FormData(form));
+    });
+  });
+
   // Theme toggle
   $$('[data-theme-toggle]').forEach(function (b) {
     b.addEventListener('click', function () {

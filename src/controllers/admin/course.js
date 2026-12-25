@@ -226,7 +226,7 @@ module.exports = {
     return res.admin('admin/lesson_form', { title: 'Lesson · ' + l.title, l, course: await Db.one('SELECT id, title FROM courses WHERE id = ?', [l.course_id]),
       modules: await Db.all('SELECT id, title FROM course_modules WHERE course_id = ? ORDER BY sort_order', [l.course_id]),
       resources: await Db.all('SELECT id, kind, language, title, size_bytes FROM lesson_resources WHERE lesson_id = ? ORDER BY id', [l.id]),
-      maxMb: await Settings.int('upload.max_video_mb', 500), phpLimit: Env.int('UPLOAD_MAX_MB', 600) + 'M' });
+      maxMb: Math.min(await Settings.int('upload.max_video_mb', 500), Env.int('UPLOAD_MAX_MB', 600)), phpLimit: Env.int('UPLOAD_MAX_MB', 600) + 'M' });
   },
 
   lessonSave: async (req, res) => {
