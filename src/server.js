@@ -21,10 +21,16 @@ function createApp() {
 
   main.use(Http.decorate);
   main.use(Http.securityHeaders);
+  // Missing secrets: answer 503 with a plain page instead of crashing on the first request. Names go to the log only.
+  const missing = require('./core/config').problems();
+  if (missing.length) {
+    Logger.error('setup_incomplete: add these settings (GoDaddy: Settings > Secrets), then publish again', { missing });
+    main.use((req, res) => res.status(503).type('text').send('Setup incomplete. See the runtime logs.'));
+  }
   // health + cron hooks (no session, no DB-heavy work). /internal/cron lets cPanel cron (curl) run background jobs
   // on hosts that put idle Node apps to sleep. Requires CRON_KEY; compared in constant time.
   main.get('/healthz', async (req, res) => {
-    try { await require('./core/db').val('SELECT 1'); res.type('text').send('ok'); } catch (_) { res.status(503).type('text').send('db unavailable'); }
+    try { await require('./core/db').val('SELECT 1'); res.type('text').send('ok'); } catch (e) { Logger.error('db_unavailable', { code: e && e.code, err: e && e.message }); res.status(503).type('text').send('db unavailable'); }
   });
   main.get('/internal/cron', async (req, res) => {
     const key = Env.get('CRON_KEY', '');
@@ -62,7 +68,7 @@ function start() {
   const app = createApp();
   const port = Env.int('PORT', 3000);
   const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port }));
-  if (Env.bool('INLINE_WORKER')) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
+  if (Env.bool('INLINE_WORKER') && !require('./core/config').problems().length) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
   return server;
 }
 

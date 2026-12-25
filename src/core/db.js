@@ -11,9 +11,13 @@ const Env = require('./env');
 const als = new AsyncLocalStorage();
 let pool = null;
 
+/** DB_SSL=true encrypts the connection (some managed MySQL servers require it). DB_SSL_VERIFY=false accepts a self-signed certificate. */
+const tls = () => (Env.bool('DB_SSL') ? { ssl: { rejectUnauthorized: Env.bool('DB_SSL_VERIFY', true) } } : {});
+
 function getPool() {
   if (!pool) {
     pool = mysql.createPool({
+      ...tls(),
       host: Env.get('DB_HOST', '127.0.0.1'),
       port: Env.int('DB_PORT', 3306),
       database: Env.get('DB_NAME', 'ars_lms'),
@@ -110,6 +114,7 @@ async function close() {
 /** A dedicated multi-statement connection (migrations only). */
 async function rawConnection() {
   return mysql.createConnection({
+    ...tls(),
     host: Env.get('DB_HOST', '127.0.0.1'), port: Env.int('DB_PORT', 3306), database: Env.get('DB_NAME', 'ars_lms'),
     user: Env.get('DB_USER', ''), password: Env.get('DB_PASS', ''), charset: 'utf8mb4', multipleStatements: true,
   });

@@ -7,12 +7,12 @@ const dir = path.join(Env.ROOT, 'storage', 'logs');
 
 function write(level, msg, ctx) {
   const line = `${new Date().toISOString()} [${level}] ${msg} ${ctx && Object.keys(ctx).length ? JSON.stringify(ctx) : ''}\n`;
+  // stdout/stderr too: hosting dashboards (GoDaddy Runtime Logs) show only the console, not storage/logs
+  (level === 'ERROR' ? console.error : console.log)(line.trim());
   try {
     fs.mkdirSync(dir, { recursive: true });
     fs.appendFileSync(path.join(dir, `app-${new Date().toISOString().slice(0, 10)}.log`), line);
-  } catch (_) {
-    console.error(line.trim());
-  }
+  } catch (_) { /* read-only disk: the console line above is the record */ }
 }
 
 module.exports = {
