@@ -6,7 +6,8 @@
       <div class="player-box">
         <video id="player" controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture crossorigin="use-credentials"></video>
         <div class="watermark" id="watermark" aria-hidden="true"></div>
-        <div class="player-msg show" id="player-msg" role="status"><div><img src="<%= brand.url('APP_ICON') %>" width="72" height="72" alt="" style="border-radius:16px;margin-bottom:10px"><p id="player-msg-text">Preparing secure playback…</p><button class="btn" id="player-msg-btn" type="button" hidden></button></div></div>
+        <div class="spinner" aria-hidden="true"></div>
+        <div class="player-msg show loading" id="player-msg" role="status"><div><img src="<%= brand.url('APP_ICON') %>" width="72" height="72" alt="" style="border-radius:16px;margin-bottom:10px"><div class="spinner" aria-hidden="true"></div><p id="player-msg-text">Preparing secure playback…</p><button class="btn" id="player-msg-btn" type="button" hidden></button></div></div>
       </div>
     </div>
     <div class="row between" style="margin:14px 0">

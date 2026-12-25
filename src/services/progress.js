@@ -34,7 +34,8 @@ async function recalc(userId, courseId) {
   await Db.q(`INSERT INTO enrollments (user_id, course_id, status, progress_pct, first_accessed_at, last_accessed_at) VALUES (?,?,?,?,UTC_TIMESTAMP(),UTC_TIMESTAMP())
               ON DUPLICATE KEY UPDATE progress_pct = VALUES(progress_pct), last_accessed_at = UTC_TIMESTAMP()`, [userId, courseId, 'in_progress', pct]);
   if (complete && ((existing && existing.status) || '') !== 'completed') {
-    await Db.exec("UPDATE enrollments SET status = 'completed', completed_at = UTC_TIMESTAMP(), completed_version = ? WHERE user_id = ? AND course_id = ?", [course.current_version, userId, courseId]);
+    const first = await Db.exec("UPDATE enrollments SET status = 'completed', completed_at = UTC_TIMESTAMP(), completed_version = ? WHERE user_id = ? AND course_id = ? AND status <> 'completed'", [course.current_version, userId, courseId]);
+    if (!first) return { progress_pct: pct, completed: true, status: 'completed' };
     await Notifier.send(userId, 'course_completed', 'Course completed', `You completed "${course.title}".`, '/certificates', `done:${courseId}`);
     await Certificates.issue(userId, courseId);
   }

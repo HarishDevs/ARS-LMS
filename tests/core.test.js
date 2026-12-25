@@ -99,3 +99,12 @@ test('helpers: escaping, dates, badges', () => {
   assert.equal(h.nav_current('/admin/users'), ' aria-current="page"'); assert.equal(h.nav_current('/admin', true), '');
   assert.ok(h.status_badge('in_progress').includes('badge-info'));
 });
+
+require('node:test')('all-digit text is checked by length, number fields by value', () => {
+  const assert = require('node:assert');
+  const { check } = require('../src/core/validator');
+  assert.deepStrictEqual(check({ employee_id: '1001', mobile: '9000000000' }, { employee_id: 'required|max:50', mobile: 'max:30' })[1], {});
+  assert.ok(check({ pass_pct: '150' }, { pass_pct: 'required|num|min:1|max:100' })[1].pass_pct);
+  assert.ok(check({ days: '0' }, { days: 'int|min:1' })[1].days);
+  assert.ok(check({ mobile: '1'.repeat(31) }, { mobile: 'max:30' })[1].mobile);
+});

@@ -2,6 +2,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const { pipeline } = require('stream');
 const ejs = require('ejs');
 const multer = require('multer');
 const Env = require('./core/env');
@@ -19,7 +20,8 @@ const VIEWS = path.join(Env.ROOT, 'views');
 function decorate(req, res, next) {
   const trust = Env.bool('TRUST_PROXY');
   let ip = req.socket.remoteAddress || '0.0.0.0';
-  if (trust && req.headers['x-forwarded-for']) ip = String(req.headers['x-forwarded-for']).split(',')[0].trim();
+  if (trust && req.headers['cf-connecting-ip']) ip = String(req.headers['cf-connecting-ip']).trim();
+  else if (trust && req.headers['x-forwarded-for']) ip = String(req.headers['x-forwarded-for']).split(',')[0].trim();
   Object.defineProperty(req, 'ip', { value: ip.replace(/^::ffff:/, ''), writable: true, configurable: true, enumerable: true }); // Express 4 defines ip as a getter
   req.ua = String(req.headers['user-agent'] || '').slice(0, 250);
   req.isHttps = !!req.socket.encrypted || (trust && req.headers['x-forwarded-proto'] === 'https');
@@ -99,7 +101,7 @@ function responders(req, res, next) {
     }
     headers['Content-Length'] = String(end - start + 1);
     res.writeHead(status, headers);
-    fs.createReadStream(file, { start, end }).pipe(res);
+    pipeline(fs.createReadStream(file, { start, end }), res, () => {}); // closes the file if the viewer leaves
   };
   next();
 }
@@ -140,12 +142,15 @@ function middleware(name) {
     case 'guest': return (req, res, next) => (req.user ? res.go('/') : next());
     case 'auth': return (req, res, next) => {
       if (!req.user) return req.isJson ? res.fail('unauthenticated', 'Please sign in.', 401) : res.go('/login');
-      if (req.user.must_change_password && !['/account/password', '/logout'].includes(req.path) && req.method === 'GET') return res.go('/account/password');
+      if (req.user.must_change_password && !['/account/password', '/logout'].includes(req.path)) {
+        return req.isJson ? res.fail('password_change_required', 'Change your password first.', 403) : res.go('/account/password');
+      }
       return next();
     };
     case 'perm': return (req, res, next) => (req.user && Permissions.has(req.perms, arg) ? next() : res.forbidden('You do not have permission to do this.'));
     case 'anyperm': return (req, res, next) => (req.user && arg.split(',').some((p) => Permissions.has(req.perms, p)) ? next() : res.forbidden('You do not have permission to do this.'));
     case 'upload': return (req, res, next) => uploader().single(arg)(req, res, (err) => {
+      if (req.file) res.on('close', () => fs.unlink(req.file.path, () => {})); // stored files have already been moved
       if (!err) return next();
       const msg = err.code === 'LIMIT_FILE_SIZE' ? 'The file is larger than the server upload limit.' : 'Upload failed: ' + err.message;
       return res.fail('upload', msg, 413);

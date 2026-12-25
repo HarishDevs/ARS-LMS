@@ -183,7 +183,7 @@ module.exports = {
   notificationsRead: async (req, res) => {
     await Notifier.markRead(uid(req), req.int('id') || null);
     const next = req.str('next');
-    return res.go(next && next.startsWith('/') && !next.startsWith('//') ? next : '/notifications');
+    return res.go(next && next && /^\/(?![\/\\])[^\\\s]*$/.test(next) ? next : '/notifications');
   },
 
   // ---- assessments ----
@@ -244,8 +244,9 @@ module.exports = {
 
   // ---- authorised file delivery ----
   resource: async (req, res) => {
-    const r = await Db.one('SELECT r.*, l.course_id FROM lesson_resources r JOIN lessons l ON l.id = r.lesson_id WHERE r.id = ?', [parseInt(req.params.id, 10) || 0]);
-    if (!r || !(await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false)).allowed) return res.forbidden();
+    const r = await Db.one('SELECT r.*, l.course_id, l.status AS lesson_status FROM lesson_resources r JOIN lessons l ON l.id = r.lesson_id WHERE r.id = ?', [parseInt(req.params.id, 10) || 0]);
+    const acc = r ? await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false) : null;
+    if (!r || !acc.allowed || (r.lesson_status !== 'published' && acc.reason !== 'staff_preview')) return res.forbidden();
     const file = Media.resolve(r.storage_path);
     if (!file) return res.notFound();
     const name = String(r.title).replace(/[^A-Za-z0-9._ -]/g, '_') + '.' + path.extname(file).replace(/^\./, '');

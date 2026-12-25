@@ -45,6 +45,16 @@ async function formData(c) {
   };
 }
 
+/** A department administrator may only grant or remove access for their own department. */
+async function inOwnDept(req, type, targetId) {
+  const own = Permissions.scopedDept(req.perms, req.user);
+  if (!own) return true;
+  if (type === 'department') return Number(targetId) === own;
+  if (type === 'user') return Number(await Db.val('SELECT department_id FROM users WHERE id = ?', [targetId])) === own;
+  return false;
+}
+const OWN_DEPT = 'You can only manage access for your own department and its people.';
+
 const lessonRow = async (req, id) => {
   const l = await Db.one('SELECT l.*, m.status AS media_status, m.original_name, m.error_message FROM lessons l LEFT JOIN media_assets m ON m.id = l.media_asset_id WHERE l.id = ?', [id]);
   return (l && await course(req, Number(l.course_id))) ? l : null;
@@ -324,6 +334,9 @@ module.exports = {
     else if (type === 'all') targets.push(null);
     if (!targets.length) { res.flash('error', 'Choose who to assign.'); return res.go(`/admin/courses/${cid}/access`); }
     for (const t of targets) {
+      if (!(await inOwnDept(req, type, t))) { res.flash('error', OWN_DEPT); return res.go(`/admin/courses/${cid}/access`); }
+    }
+    for (const t of targets) {
       await Assignments.create(orgId(req), cid, type, t, effect, req.str('mandatory') === '1', req.str('starts_at') || null, req.str('due_at') || null, req.str('expires_at') || null, uid(req), req.str('note'));
     }
     res.flash('success', `${targets.length} assignment(s) created.`);
@@ -332,8 +345,9 @@ module.exports = {
 
   revoke: async (req, res) => {
     const aid = intval(req.params.aid);
-    const a = await Db.one('SELECT course_id FROM course_assignments WHERE id = ?', [aid]);
-    if (a) { await Assignments.revoke(aid, uid(req)); res.flash('success', 'Access revoked.'); }
+    const a = await Db.one('SELECT course_id, target_type, target_id FROM course_assignments WHERE id = ?', [aid]);
+    if (a && !(await inOwnDept(req, a.target_type, a.target_id))) res.flash('error', OWN_DEPT);
+    else if (a) { await Assignments.revoke(aid, uid(req)); res.flash('success', 'Access revoked.'); }
     return res.go('/admin/courses/' + Number(a ? a.course_id : 0) + '/access');
   },
 
@@ -342,6 +356,8 @@ module.exports = {
     if (!(await course(req, cid, false))) return res.notFound();
     const dept = req.int('department_id') || null; const des = req.int('designation_id') || null; const role = req.int('role_id') || null;
     if (!dept && !des && !role) { res.flash('error', 'Pick at least one condition (department, designation or role).'); return res.go(`/admin/courses/${cid}/access`); }
+    const own = Permissions.scopedDept(req.perms, req.user);
+    if (own && dept !== own) { res.flash('error', OWN_DEPT); return res.go(`/admin/courses/${cid}/access`); }
     await Db.insert('assignment_rules', { organization_id: orgId(req), course_id: cid, department_id: dept, designation_id: des, role_id: role, is_mandatory: req.str('mandatory') === '1' ? 1 : 0, due_days: req.int('due_days') || null });
     // Apply to everyone who already matches.
     let n = 0;
@@ -352,7 +368,8 @@ module.exports = {
   },
 
   ruleDelete: async (req, res) => {
-    await Db.exec('DELETE FROM assignment_rules WHERE id = ?', [intval(req.params.rid)]);
+    const own = Permissions.scopedDept(req.perms, req.user);
+    await Db.exec('DELETE FROM assignment_rules WHERE id = ? AND course_id = ?' + (own ? ' AND department_id = ' + Number(own) : ''), [intval(req.params.rid), intval(req.params.id)]);
     return res.go('/admin/courses/' + intval(req.params.id) + '/access');
   },
 
@@ -371,7 +388,7 @@ module.exports = {
   assessmentSave: async (req, res) => {
     const cid = intval(req.params.id);
     if (!(await course(req, cid)) || !can(req, 'assessments.manage')) return res.forbidden();
-    const [d, err] = Validator.check(req.body || {}, { title: 'required|max:255', pass_pct: 'required|min:1|max:100', max_attempts: 'int|min:0', time_limit_minutes: 'int|min:1', question_count: 'int|min:1', retake_wait_minutes: 'int|min:0' });
+    const [d, err] = Validator.check(req.body || {}, { title: 'required|max:255', pass_pct: 'required|num|min:1|max:100', max_attempts: 'int|min:0', time_limit_minutes: 'int|min:1', question_count: 'int|min:1', retake_wait_minutes: 'int|min:0' });
     if (Object.keys(err).length) { for (const e of Object.values(err)) res.flash('error', e); return res.go(`/admin/courses/${cid}/assessments`); }
     const id = await Db.insert('assessments', { course_id: cid, title: d.title, instructions: req.str('instructions') || null, pass_pct: floatval(d.pass_pct), max_attempts: d.max_attempts || 0,
       time_limit_minutes: d.time_limit_minutes || null, question_count: d.question_count || null, retake_wait_minutes: d.retake_wait_minutes || 0, shuffle: req.str('shuffle') === '1' ? 1 : 0,

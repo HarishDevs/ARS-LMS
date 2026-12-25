@@ -13,7 +13,8 @@ function createRouter() {
   const add = (method, pattern, handler, mws = [], isPost = false) => {
     const uploads = mws.filter((m) => m.startsWith('upload:'));
     const rest = mws.filter((m) => !m.startsWith('upload:'));
-    const chain = [...uploads, ...(isPost ? ['csrf'] : []), ...rest].map((m) => (typeof m === 'string' ? middleware(m) : m));
+    // who you are is checked before the server accepts a file
+    const chain = [...(uploads.length ? [...rest, ...uploads] : []), ...(isPost ? ['csrf'] : []), ...(uploads.length ? [] : rest)].map((m) => (typeof m === 'string' ? middleware(m) : m));
     router[method](conv(pattern), ...chain, wrap(handler));
   };
   return {

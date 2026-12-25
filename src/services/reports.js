@@ -10,14 +10,16 @@ const { todayStr } = require('../core/util');
 
 const num = (v) => (v === null || v === undefined ? 0 : Number(v));
 
-async function summary() {
+async function summary(departmentId = null) {
+  const d = departmentId ? parseInt(departmentId, 10) : 0;
+  const mine = d ? ` AND user_id IN (SELECT id FROM users WHERE department_id = ${d})` : '';
   return {
-    users: num(await Db.val("SELECT COUNT(*) FROM users WHERE status = 'active'")),
+    users: num(await Db.val("SELECT COUNT(*) FROM users WHERE status = 'active'" + (d ? ` AND department_id = ${d}` : ''))),
     courses: num(await Db.val("SELECT COUNT(*) FROM courses WHERE status = 'published'")),
-    completions: num(await Db.val("SELECT COUNT(*) FROM enrollments WHERE status = 'completed'")),
-    hours: Math.round((num(await Db.val('SELECT COALESCE(SUM(watched_seconds),0) FROM lesson_progress')) / 3600) * 10) / 10,
-    certificates: num(await Db.val('SELECT COUNT(*) FROM certificates WHERE revoked_at IS NULL')),
-    pass_rate: num(await Db.val('SELECT ROUND(100 * AVG(passed), 1) FROM assessment_attempts WHERE status = ?', ['submitted'])),
+    completions: num(await Db.val("SELECT COUNT(*) FROM enrollments WHERE status = 'completed'" + mine)),
+    hours: Math.round((num(await Db.val('SELECT COALESCE(SUM(watched_seconds),0) FROM lesson_progress WHERE 1=1' + mine)) / 3600) * 10) / 10,
+    certificates: num(await Db.val('SELECT COUNT(*) FROM certificates WHERE revoked_at IS NULL' + mine)),
+    pass_rate: num(await Db.val('SELECT ROUND(100 * AVG(passed), 1) FROM assessment_attempts WHERE status = ?' + mine, ['submitted'])),
   };
 }
 
@@ -29,10 +31,10 @@ const employeeProgress = (departmentId = null) => Db.all(
    LEFT JOIN (SELECT user_id, SUM(watched_seconds) sec FROM lesson_progress GROUP BY user_id) lp_s ON lp_s.user_id = u.id AND e.id IS NOT NULL
    ${departmentId ? 'WHERE u.department_id = ' + parseInt(departmentId, 10) : ''} GROUP BY u.id ORDER BY u.name`);
 
-const departmentCompletion = () => Db.all(
+const departmentCompletion = (departmentId = null) => Db.all(
   `SELECT COALESCE(d.name,'(none)') AS department, COUNT(DISTINCT u.id) AS users, COUNT(e.id) AS enrollments, SUM(e.status = 'completed') AS completed,
           ROUND(100 * SUM(e.status = 'completed') / NULLIF(COUNT(e.id),0), 1) AS completion_pct
-   FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN enrollments e ON e.user_id = u.id GROUP BY d.id ORDER BY department`);
+   FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN enrollments e ON e.user_id = u.id ${departmentId ? 'WHERE u.department_id = ' + parseInt(departmentId, 10) : ''} GROUP BY d.id ORDER BY department`);
 
 const courseEnrollment = () => Db.all(
   `SELECT c.code, c.title, c.status, COUNT(e.id) AS enrolled, SUM(e.status='completed') AS completed, ROUND(AVG(e.progress_pct),1) AS avg_progress,
@@ -44,7 +46,7 @@ const lessonWatch = () => Db.all(
    FROM lessons l JOIN courses c ON c.id = l.course_id LEFT JOIN lesson_progress lp ON lp.lesson_id = l.id GROUP BY l.id ORDER BY c.title, l.sort_order`);
 
 /** Mandatory-pending + overdue: active allow assignments expanded to users and compared with enrollments. */
-async function pendingMandatory() {
+async function pendingMandatory(departmentId = null) {
   const out = new Map();
   const assignments = await Db.all(
     `SELECT a.course_id, a.target_type, a.target_id, a.due_at, c.title FROM course_assignments a JOIN courses c ON c.id = a.course_id
@@ -52,7 +54,7 @@ async function pendingMandatory() {
        AND (a.expires_at IS NULL OR a.expires_at >= UTC_DATE()) AND (a.starts_at IS NULL OR a.starts_at <= UTC_DATE())`);
   const today = todayStr();
   const done = new Set((await Db.all("SELECT user_id, course_id FROM enrollments WHERE status = 'completed'")).map((r) => `${r.user_id}:${r.course_id}`));
-  const users = new Map((await Db.all("SELECT id, employee_id, name, email FROM users WHERE status = 'active'")).map((u) => [Number(u.id), u]));
+  const users = new Map((await Db.all("SELECT id, employee_id, name, email FROM users WHERE status = 'active'" + (departmentId ? ` AND department_id = ${parseInt(departmentId, 10)}` : ''))).map((u) => [Number(u.id), u]));
   for (const a of assignments) {
     for (const uid of await Assignments.targetUserIds(a.target_type, a.target_id ? Number(a.target_id) : null)) {
       const key = `${uid}:${a.course_id}`;

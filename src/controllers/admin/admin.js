@@ -42,6 +42,8 @@ async function userInScope(req, id) {
   return Db.one(`SELECT u.* FROM users u WHERE u.id = ?${sc}`, [id, ...sp]);
 }
 
+const PROTECTED = 'You cannot change an account that has more access than yours.';
+
 async function userFormData(u) {
   return {
     depts: await Db.all('SELECT id, name FROM departments ORDER BY name'),
@@ -72,13 +74,13 @@ const SETTING_GROUPS = {
 };
 
 const REPORTS = { employees: 'Employee progress', departments: 'Department completion', courses: 'Course enrollment', lessons: 'Lesson watch time', pending: 'Mandatory pending / overdue', assessments: 'Assessment scores', trainers: 'Trainer performance' };
-async function reportRows(name) {
+async function reportRows(name, dept = null) {
   switch (name) {
-    case 'employees': return Reports.employeeProgress();
-    case 'departments': return Reports.departmentCompletion();
+    case 'employees': return Reports.employeeProgress(dept);
+    case 'departments': return Reports.departmentCompletion(dept);
     case 'courses': return Reports.courseEnrollment();
     case 'lessons': return Reports.lessonWatch();
-    case 'pending': return Reports.pendingMandatory();
+    case 'pending': return Reports.pendingMandatory(dept);
     case 'assessments': return Reports.assessmentScores();
     case 'trainers': return Reports.trainerPerformance();
     default: return null;
@@ -89,12 +91,13 @@ const A = {};
 
 // ------------------------------------------------------------------ dashboard
 A.dashboard = async (req, res) => {
-  const s = await Reports.summary();
+  const own = Permissions.scopedDept(req.perms, req.user);
+  const s = await Reports.summary(own);
   const top = await Db.all(`SELECT c.title, COUNT(e.id) AS enrolled, SUM(e.status='completed') AS done FROM courses c LEFT JOIN enrollments e ON e.course_id = c.id
                         WHERE c.status = 'published' GROUP BY c.id ORDER BY enrolled DESC LIMIT 6`);
-  const dept = await Reports.departmentCompletion();
-  const recent = await Db.all('SELECT a.action, a.entity_type, a.entity_id, a.created_at, u.name FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8');
-  const pending = (await Reports.pendingMandatory()).filter((r) => r.status === 'overdue').slice(0, 6);
+  const dept = await Reports.departmentCompletion(own);
+  const recent = !can(req, 'audit.view') ? [] : await Db.all('SELECT a.action, a.entity_type, a.entity_id, a.created_at, u.name FROM audit_logs a LEFT JOIN users u ON u.id = a.user_id ORDER BY a.id DESC LIMIT 8');
+  const pending = (await Reports.pendingMandatory(own)).filter((r) => r.status === 'overdue').slice(0, 6);
   const media = await Db.all('SELECT status, COUNT(*) c FROM media_assets GROUP BY status');
   return res.admin('admin/dashboard', { title: 'Dashboard', s, top, dept, recent, pending, media });
 };
@@ -127,6 +130,7 @@ A.userSave = async (req, res) => {
   const id = parseInt(req.params.id || 0, 10) || 0;
   const existing = id ? await userInScope(req, id) : null;
   if (id && !existing) return res.notFound();
+  if (id && await Permissions.outranks(uid(req), id)) return res.forbidden(PROTECTED);
   const body = req.body || {};
   const [c, err] = Validator.check(body, {
     employee_id: 'required|max:50', name: 'required|max:150', email: 'required|email|max:190', mobile: 'max:30',
@@ -188,6 +192,7 @@ A.userStatus = async (req, res) => {
     res.flash('error', 'Cannot change that account.');
     return res.go('/admin/users');
   }
+  if (await Permissions.outranks(uid(req), u.id)) return res.forbidden(PROTECTED);
   await Db.update('users', { status: to }, 'id = ?', [u.id]);
   if (to !== 'active') await Auth.revokeAllSessions(Number(u.id));
   await audit(req, 'user.status', 'user', u.id, { to });
@@ -198,6 +203,7 @@ A.userStatus = async (req, res) => {
 A.userResetPassword = async (req, res) => {
   const u = await userInScope(req, parseInt(req.params.id, 10) || 0);
   if (!u) return res.notFound();
+  if (await Permissions.outranks(uid(req), u.id)) return res.forbidden(PROTECTED);
   const pw = CsvImport.randomPassword();
   await Db.update('users', { password_hash: Auth.hashPassword(pw), must_change_password: 1 }, 'id = ?', [u.id]);
   await Auth.revokeAllSessions(Number(u.id));
@@ -220,6 +226,7 @@ A.userActivity = async (req, res) => {
 
 A.userRevokeSessions = async (req, res) => {
   const u = await userInScope(req, parseInt(req.params.id, 10) || 0);
+  if (u && await Permissions.outranks(uid(req), u.id)) return res.forbidden(PROTECTED);
   if (u) { await Auth.revokeAllSessions(Number(u.id)); await audit(req, 'user.sessions_revoked', 'user', u.id); res.flash('success', 'All sessions signed out.'); }
   return res.go('/admin/users');
 };
@@ -244,6 +251,13 @@ A.import = async (req, res) => {
     for (const r of parsed.rows) {
       if ((r.department || '') !== dn) return importPage(res, null, [`Rows must belong to your department (${dn}).`], 422);
     }
+  }
+  const ownDept = Permissions.scopedDept(req.perms, req.user);
+  for (const r of parsed.rows) { // an import updates existing accounts: same protection as editing them one by one
+    const old = await Db.one('SELECT id, department_id FROM users WHERE organization_id = ? AND employee_id = ?', [orgId(req), r.employee_id]);
+    if (!old) continue;
+    if (await Permissions.outranks(uid(req), old.id)) return importPage(res, null, [`${r.employee_id}: ${PROTECTED}`], 422);
+    if (ownDept && Number(old.department_id) !== ownDept) return importPage(res, null, [`${r.employee_id} belongs to another department.`], 422);
   }
   for (const r of parsed.rows) { // refuse to grant roles the actor may not grant
     if (r.role) {
@@ -462,14 +476,15 @@ A.announce = async (req, res) => {
 // ------------------------------------------------------------------ reports
 A.reports = async (req, res) => {
   const name = req.params.name || 'employees';
-  const rows = await reportRows(name);
+  const own = Permissions.scopedDept(req.perms, req.user);
+  const rows = await reportRows(name, own);
   if (rows === null) return res.notFound();
-  return res.admin('admin/reports', { title: 'Analytics & Reports', reports: REPORTS, name, rows, summary: await Reports.summary(), canExport: can(req, 'reports.export'), cell: Reports.cell });
+  return res.admin('admin/reports', { title: 'Analytics & Reports', reports: REPORTS, name, rows, summary: await Reports.summary(own), canExport: can(req, 'reports.export'), cell: Reports.cell });
 };
 
 A.reportExport = async (req, res) => {
   const name = req.params.name;
-  const rows = await reportRows(name);
+  const rows = await reportRows(name, Permissions.scopedDept(req.perms, req.user));
   if (rows === null) return res.notFound();
   const format = req.params.format;
   await audit(req, 'report.export', 'report', name, format);

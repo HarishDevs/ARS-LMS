@@ -49,6 +49,9 @@ module.exports = {
       return res.go('/login');
     }
     const user = await Db.one('SELECT * FROM users WHERE id = ? AND status = ?', [id, 'active']);
+    if (user && await Auth.isLocked(user.email, req.ip)) {
+      return res.view('auth/two_factor', { error: 'Too many failed attempts. Try again later.' }, AUTH, 429);
+    }
     if (!user || !(await Auth.verifyTwoFactor(user, req.str('code'), req))) {
       return res.view('auth/two_factor', { error: 'Invalid code.' }, AUTH, 401);
     }
@@ -69,7 +72,8 @@ module.exports = {
   forgot: async (req, res) => {
     ensureCsrf(req);
     const u = await Db.one("SELECT id, email, name FROM users WHERE email = ? AND status = 'active'", [req.str('email')]);
-    if (u) {
+    const recent = u ? Number(await Db.val('SELECT COUNT(*) FROM password_resets WHERE user_id = ? AND expires_at > (UTC_TIMESTAMP() + INTERVAL 45 MINUTE)', [u.id])) : 0;
+    if (u && recent < 3) { // at most 3 mails per account in 15 minutes
       const token = await Auth.createResetToken(Number(u.id));
       const link = String(Env.get('APP_URL', '')).replace(/\/+$/, '') + url('/reset/' + token);
       await Notifier.mail(u.email, (await Settings.appName()) + ' password reset', `Hello ${u.name},\n\nUse this link within 1 hour to reset your password:\n${link}\n\nIf you did not ask for this, ignore this email.`);

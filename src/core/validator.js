@@ -22,6 +22,8 @@ function check(input, rules) {
       clean[field] = null;
       continue;
     }
+    // min/max mean the value for number fields and the length for text: an employee ID "1001" is text
+    const numeric = rs.includes('int') || rs.includes('num');
     for (const r of rs) {
       const idx = r.indexOf(':');
       const name = idx < 0 ? r : r.slice(0, idx);
@@ -31,8 +33,8 @@ function check(input, rules) {
         case 'string': err = typeof v === 'string' ? null : 'must be text'; break;
         case 'int': err = /^-?\d+$/.test(String(v).trim()) ? null : 'must be a whole number'; break;
         case 'email': err = EMAIL.test(String(v)) ? null : 'must be a valid email'; break;
-        case 'min': err = len(v) >= Number(arg) || (isNum(v) && Number(v) >= Number(arg)) ? null : `must be at least ${arg}`; break;
-        case 'max': err = (isNum(v) ? Number(v) <= Number(arg) : len(v) <= Number(arg)) ? null : `must be at most ${arg}`; break;
+        case 'min': err = (numeric ? isNum(v) && Number(v) >= Number(arg) : len(v) >= Number(arg)) ? null : `must be at least ${arg}`; break;
+        case 'max': err = (numeric ? isNum(v) && Number(v) <= Number(arg) : len(String(v)) <= Number(arg)) ? null : `must be at most ${arg}`; break;
         case 'in': err = String(arg).split(',').includes(String(v)) ? null : 'has an invalid value'; break;
         case 'date': {
           const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(v));

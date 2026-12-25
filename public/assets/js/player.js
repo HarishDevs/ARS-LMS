@@ -12,11 +12,15 @@
       .then(function (r) { return r.json().then(function (j) { j.__status = r.status; return j; }); });
   }
   function show(text, action) {
-    msgText.textContent = text; msg.classList.add('show');
+    msgText.textContent = text; msg.classList.add('show'); msg.classList.remove('loading'); video.parentNode.classList.remove('buffering');
     var b = document.getElementById('player-msg-btn'); b.hidden = !action;
     if (action) { b.textContent = action.label; b.onclick = action.fn; }
   }
   function hide() { msg.classList.remove('show'); }
+
+  // Spinner while the video is fetching data
+  ['waiting', 'seeking'].forEach(function (n) { video.addEventListener(n, function () { video.parentNode.classList.add('buffering'); }); });
+  ['playing', 'canplay', 'seeked', 'pause', 'ended', 'error'].forEach(function (n) { video.addEventListener(n, function () { video.parentNode.classList.remove('buffering'); }); });
 
   function start(takeover) {
     hide();

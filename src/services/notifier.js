@@ -64,14 +64,16 @@ async function mail(to, subject, text) {
 
 async function flushEmails(limit = 50) {
   const rows = await Db.all(
-    `SELECT n.id, n.title, n.body, n.url, u.email, u.name FROM notifications n JOIN users u ON u.id = n.user_id
+    `SELECT n.id, n.title, n.body, n.url, u.email, u.name, n.created_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY) AS stale FROM notifications n JOIN users u ON u.id = n.user_id
      WHERE n.emailed_at IS NULL AND u.status = ? ORDER BY n.id ASC LIMIT ${parseInt(limit, 10) || 50}`, ['active']);
   let sent = 0;
   const appName = await Settings.appName();
   for (const r of rows) {
     const link = r.url ? String(Env.get('APP_URL', '')).replace(/\/+$/, '') + Env.basePath() + r.url : '';
     const text = `Hello ${r.name},\n\n${r.body}\n${link ? `\nOpen: ${link}\n` : ''}\n— ${appName}`;
-    if (await mail(r.email, r.title, text)) sent++;
+    const ok = await mail(r.email, r.title, text);
+    if (ok) sent++;
+    else if (!Number(r.stale)) continue; // try again on a later pass, for up to a day
     await Db.exec('UPDATE notifications SET emailed_at = UTC_TIMESTAMP() WHERE id = ?', [r.id]);
   }
   return sent;

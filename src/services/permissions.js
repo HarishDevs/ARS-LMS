@@ -32,4 +32,17 @@ async function canAny(userId, perms) { const p = await forUser(userId); return p
 async function isStaff(userId) { const p = await forUser(userId); return p.super || Object.keys(p.keys).length > 0; }
 const flush = () => cache.clear();
 
-module.exports = { build, forUser, has, can, canAny, isStaff, flush };
+/** True when the target holds any power the actor lacks: the actor must not be able to change that account. */
+async function outranks(actorId, targetId) {
+  if (Number(actorId) === Number(targetId)) return false;
+  const mine = await forUser(Number(actorId));
+  if (mine.super) return false;
+  const theirs = await forUser(Number(targetId));
+  return theirs.super || Object.keys(theirs.keys).some((k) => !mine.keys[k]);
+}
+/** Department a user administrator is confined to (null = not confined). */
+function scopedDept(perms, user) {
+  return has(perms, 'users.manage') && !has(perms, 'users.manage_all') ? Number(user.department_id || 0) || -1 : null;
+}
+
+module.exports = { build, forUser, has, can, canAny, isStaff, flush, outranks, scopedDept };

@@ -3,6 +3,14 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 2.1.0
+- Loading animations: page changes, form buttons, start-up screen, video preparing and buffering, uploads, course pictures.
+- A form can no longer be sent twice by clicking again.
+- Fixed: numeric mobile numbers and employee IDs were rejected.
+- Security: lower administrators cannot change higher accounts; department scope enforced; two-factor attempts limited; uploads checked before being accepted.
+- Layout fixes on tablet and phone; email retried on failure; nodemailer updated.
+- Tests and results: docs/QA.md.
+
 ## 2.0.0
 - New design: redrawn logo, favicons, app icons, course covers, illustrations and page layouts (`tools/brand-assets.js`).
 

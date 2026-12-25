@@ -4,6 +4,7 @@ const v = function (k) { return old(c, k); };
 const err = function (k) { return errors[k] ? '<div class="field-error">' + e(errors[k]) + '</div>' : ''; };
 %>
 <form class="card" method="post" enctype="multipart/form-data" action="<%= url('/admin/courses' + (id ? '/' + id + '/edit' : '')) %>" style="max-width:900px"><%- csrf_field() %>
+  <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert">Not saved. <%= Object.values(errors).join(' ') %></div><% } %>
   <div class="grid-2">
     <div class="field"><label for="code">Course code</label><input id="code" name="code" value="<%- v('code') %>" required maxlength="40"><%- err('code') %></div>
     <div class="field"><label for="title">Title</label><input id="title" name="title" value="<%- v('title') %>" required maxlength="255"><%- err('title') %></div>

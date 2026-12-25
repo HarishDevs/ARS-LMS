@@ -2,6 +2,7 @@
 const id = u.id || 0; const v = function (k) { return e(u[k] ?? ''); };
 const err = function (k) { return errors[k] ? '<div class="field-error">' + e(errors[k]) + '</div>' : ''; }; %>
 <form class="card" method="post" action="<%= url('/admin/users' + (id ? '/' + id : '')) %>" style="max-width:860px"><%- csrf_field() %>
+  <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert">Not saved. <%= Object.values(errors).join(' ') %></div><% } %>
   <div class="grid-2">
     <div class="field"><label for="employee_id">Employee ID</label><input id="employee_id" name="employee_id" value="<%- v('employee_id') %>" required><%- err('employee_id') %></div>
     <div class="field"><label for="name">Full name</label><input id="name" name="name" value="<%- v('name') %>" required><%- err('name') %></div>

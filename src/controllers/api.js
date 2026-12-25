@@ -71,12 +71,13 @@ module.exports = {
     const sid = String(req.params.sid);
     const event = ['heartbeat', 'play', 'pause', 'seek', 'ended', 'rate'].includes(b.event === undefined ? 'heartbeat' : b.event) ? (b.event === undefined ? 'heartbeat' : b.event) : 'heartbeat';
     const pos = Math.max(0, toInt(b.position));
-    if (!(await Playback.beat(sid, uid(req), event, pos))) return res.fail('session_ended', 'Playback session has ended.', 409);
+    const alive = await Playback.beat(sid, uid(req), event, pos);
+    if (!alive) return res.fail('session_ended', 'Playback session has ended.', 409);
     const lesson = await Db.one('SELECT l.* FROM video_sessions vs JOIN lessons l ON l.id = vs.lesson_id WHERE vs.session_uid = ? AND vs.user_id = ?', [sid, uid(req)]);
     const out = { alive: true };
     if (lesson) {
       // Count watch time only while actually playing (client sends delta); server caps it.
-      Object.assign(out, await Progress.heartbeat(uid(req), lesson, pos, toInt(b.delta), event === 'ended'));
+      Object.assign(out, await Progress.heartbeat(uid(req), lesson, pos, Math.min(toInt(b.delta), alive.maxDelta), event === 'ended'));
     }
     return res.ok(out);
   },
@@ -87,9 +88,10 @@ module.exports = {
   },
 
   caption: async (req, res) => {
-    const r = await Db.one("SELECT r.*, l.course_id FROM lesson_resources r JOIN lessons l ON l.id = r.lesson_id WHERE r.id = ? AND r.lesson_id = ? AND r.kind = 'caption'",
+    const r = await Db.one("SELECT r.*, l.course_id, l.status AS lesson_status FROM lesson_resources r JOIN lessons l ON l.id = r.lesson_id WHERE r.id = ? AND r.lesson_id = ? AND r.kind = 'caption'",
       [toInt(req.params.rid), toInt(req.params.id)]);
-    if (!r || !(await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false)).allowed) return res.fail('forbidden', 'Not available.', 403);
+    const acc = r ? await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false) : null;
+    if (!r || !acc.allowed || (r.lesson_status !== 'published' && acc.reason !== 'staff_preview')) return res.fail('forbidden', 'Not available.', 403);
     const file = Media.resolve(r.storage_path);
     if (!file) return res.fail('not_found', 'Not found.', 404);
     let text = fs.readFileSync(file, 'utf8');

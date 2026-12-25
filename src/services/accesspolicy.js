@@ -77,13 +77,16 @@ async function log(userId, courseId, lessonId, allowed, reason, ip) {
 
 /** Server-side authorization for one course for one user. Logs denials. */
 async function checkCourse(user, courseId, ip = null, lessonId = null, doLog = true) {
-  const course = await Db.one('SELECT id, status, expires_at FROM courses WHERE id = ?', [courseId]);
+  const course = await Db.one('SELECT id, status, expires_at, owner_id, trainer_id FROM courses WHERE id = ?', [courseId]);
   if (!course) return { allowed: false, entitled: false, reason: 'not_found', mandatory: false, due_at: null, missing_prerequisites: [] };
   const assignments = await Db.all('SELECT target_type, target_id, effect, is_mandatory, starts_at, due_at, expires_at, revoked_at FROM course_assignments WHERE course_id = ?', [courseId]);
   const pre = (await Db.all('SELECT prerequisite_course_id AS id FROM course_prerequisites WHERE course_id = ?', [courseId])).map((r) => Number(r.id));
   const done = pre.length ? (await Db.all(
     `SELECT course_id AS id FROM enrollments WHERE user_id = ? AND status = ? AND course_id IN (${Db.in(pre)})`, [user.id, 'completed', ...pre])).map((r) => Number(r.id)) : [];
-  const res = evaluate(await userContext(user), course, assignments, pre, done);
+  const ctx = await userContext(user);
+  // whoever owns or teaches the course may preview it, including before it is published
+  if ([course.owner_id, course.trainer_id].map(Number).includes(Number(user.id)) && await Permissions.can(Number(user.id), 'courses.edit')) ctx.manage_all = true;
+  const res = evaluate(ctx, course, assignments, pre, done);
   if (doLog && !res.allowed) await log(Number(user.id), courseId, lessonId, false, res.reason, ip);
   return res;
 }

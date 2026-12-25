@@ -31,7 +31,7 @@
       }
       var bar = box.firstChild, text = box.lastChild;
       bar.max = 100; bar.value = 0; bar.style.width = '100%';
-      function stop(msg) { text.textContent = msg; button.disabled = false; bar.hidden = true; }
+      function stop(msg) { text.textContent = msg; button.disabled = false; button.classList.remove('is-busy'); bar.hidden = true; }
       if (max && input.files[0] && input.files[0].size > max * 1048576) return stop('This file is larger than the ' + max + ' MB limit.');
       var xhr = new XMLHttpRequest();
       xhr.open('POST', form.action);
@@ -49,9 +49,46 @@
         stop('Upload failed (' + xhr.status + '). ' + ((r && r.error && r.error.message) || 'The server did not accept the file.'));
       };
       xhr.onerror = function () { stop('Upload failed: the connection was interrupted. Try again.'); };
-      button.disabled = true; bar.hidden = false; text.textContent = 'Starting upload…';
+      button.disabled = true; button.classList.add('is-busy'); bar.hidden = false; text.textContent = 'Starting upload…';
       xhr.send(new FormData(form));
     });
+  });
+
+  // Page-change bar and busy buttons: shown while the server is answering
+  function loading(on) {
+    var bar = $('#loadbar');
+    if (on && !bar) { bar = document.createElement('div'); bar.id = 'loadbar'; bar.className = 'loadbar'; bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-label', 'Loading'); document.body.appendChild(bar); }
+    if (!on && bar) bar.remove();
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('a[href]') : null;
+    if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    if (a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-back') || a.hasAttribute('data-reload')) return;
+    var u = new URL(a.href, location.href);
+    if (u.origin !== location.origin) return;
+    if (/\/(export|resource|certificate|template)(\/|$)/.test(u.pathname)) return; // file downloads: the page stays
+    if (u.pathname === location.pathname && u.search === location.search && u.hash) return;
+    loading(true);
+  });
+  // Added on window so it runs after the confirm dialog and upload handlers have had the chance to cancel.
+  window.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (e.defaultPrevented || f.method === 'dialog' || f.target === '_blank') return;
+    if (f.__sent) return e.preventDefault(); // a second click would send it twice
+    f.__sent = true;
+    var b = e.submitter; if (b) { b.classList.add('is-busy'); b.setAttribute('aria-busy', 'true'); }
+    loading(true);
+  });
+  // Coming back with the Back button restores the page as it was left: clear the busy state.
+  window.addEventListener('pageshow', function () {
+    loading(false);
+    $$('form').forEach(function (f) { f.__sent = false; });
+    $$('.is-busy').forEach(function (b) { b.classList.remove('is-busy'); b.removeAttribute('aria-busy'); });
+  });
+  // Stop the thumbnail shimmer once the picture is in
+  $$('.course-thumb img').forEach(function (img) {
+    function done() { img.parentNode.classList.add('loaded'); }
+    if (img.complete) done(); else { img.addEventListener('load', done); img.addEventListener('error', done); }
   });
 
   // Theme toggle

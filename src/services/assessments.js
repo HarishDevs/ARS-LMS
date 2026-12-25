@@ -65,14 +65,17 @@ async function submit(attempt, assessment, answers) {
   }
   const res = Scoring.score(questions, clean);
   const passed = Scoring.passed(res.pct, Number(assessment.pass_pct));
-  await Db.transaction(async () => {
+  const won = await Db.transaction(async () => {
+    // the first submit closes the attempt; a second one arriving at the same time changes nothing
+    if (!(await Db.exec("UPDATE assessment_attempts SET status='submitted', submitted_at = UTC_TIMESTAMP(), score_pct = ?, passed = ? WHERE id = ? AND status = 'in_progress'", [res.pct, passed ? 1 : 0, attempt.id]))) return false;
     for (const [qid, sel] of Object.entries(clean)) {
       await Db.q(`INSERT INTO assessment_answers (attempt_id, question_id, selected_option_ids, is_correct, points_awarded) VALUES (?,?,?,?,?)
                   ON DUPLICATE KEY UPDATE selected_option_ids = VALUES(selected_option_ids), is_correct = VALUES(is_correct), points_awarded = VALUES(points_awarded)`,
       [attempt.id, qid, sel.join(','), res.detail[qid].correct ? 1 : 0, res.detail[qid].points]);
     }
-    await Db.exec("UPDATE assessment_attempts SET status='submitted', submitted_at = UTC_TIMESTAMP(), score_pct = ?, passed = ? WHERE id = ?", [res.pct, passed ? 1 : 0, attempt.id]);
+    return true;
   });
+  if (!won) return { ok: false, error: 'This attempt is already closed.' };
   await Notifier.send(Number(attempt.user_id), 'assessment_result', passed ? 'Assessment passed' : 'Assessment not passed',
     `${assessment.title}: ${res.pct}% (pass mark ${assessment.pass_pct}%).`, '/course/' + assessment.course_id);
   await Progress.recalc(Number(attempt.user_id), Number(assessment.course_id));

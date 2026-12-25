@@ -97,13 +97,14 @@ async function longToken(claims) {
 }
 
 async function beat(sessionUid, userId, event, position) {
-  const vs = await Db.one('SELECT id, lesson_id, ended_at FROM video_sessions WHERE session_uid = ? AND user_id = ?', [sessionUid, userId]);
+  const vs = await Db.one('SELECT id, lesson_id, ended_at, last_heartbeat_at FROM video_sessions WHERE session_uid = ? AND user_id = ?', [sessionUid, userId]);
   if (!vs || vs.ended_at !== null) return false;
+  const maxDelta = Math.max(0, nowSec() - utcSec(vs.last_heartbeat_at)) * 2 + 2;
   await Db.exec('UPDATE video_sessions SET last_heartbeat_at = UTC_TIMESTAMP()' + (event === 'ended' ? ', ended_at = UTC_TIMESTAMP()' : '') + ' WHERE id = ?', [vs.id]);
   if (['play', 'pause', 'seek', 'ended', 'rate'].includes(event)) {
     await Db.insert('video_view_events', { video_session_id: vs.id, user_id: userId, lesson_id: vs.lesson_id, event, position_seconds: Math.max(0, position) });
   }
-  return true;
+  return { maxDelta };
 }
 const end = (sessionUid, userId) => Db.exec('UPDATE video_sessions SET ended_at = UTC_TIMESTAMP() WHERE session_uid = ? AND user_id = ? AND ended_at IS NULL', [sessionUid, userId]);
 
