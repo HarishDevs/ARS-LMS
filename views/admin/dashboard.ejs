@@ -4,16 +4,16 @@
   <div class="stat"><b><%= parseInt(s.courses, 10) || 0 %></b><span class="muted">Published courses</span></div>
   <div class="stat"><b><%= parseInt(s.completions, 10) || 0 %></b><span class="muted">Completions</span></div>
   <div class="stat"><b><%= s.hours %></b><span class="muted">Learning hours</span></div>
-  <div class="stat accent"><b><%= parseInt(s.certificates, 10) || 0 %></b><span class="muted">Certificates</span></div>
+  <div class="stat"><b><%= parseInt(s.certificates, 10) || 0 %></b><span class="muted">Certificates</span></div>
   <div class="stat"><b><%= s.pass_rate %>%</b><span class="muted">Assessment pass rate</span></div>
 </div>
 
-<div class="tiles" style="margin:20px 0">
-  <% if (can('users.view')) { %><a class="tile" href="<%= url('/admin/users') %>" aria-label="Manage users"><%- brand_icon('users', 130) %></a><% } %>
-  <% if (can('courses.view_all')) { %><a class="tile" href="<%= url('/admin/courses') %>" aria-label="Manage courses"><%- brand_icon('courses', 130) %></a><% } %>
-  <% if (can('reports.view')) { %><a class="tile" href="<%= url('/admin/reports') %>" aria-label="Analytics and reports"><%- brand_icon('analytics', 130) %></a><% } %>
-  <% if (can('roles.manage')) { %><a class="tile" href="<%= url('/admin/roles') %>" aria-label="Roles and permissions"><%- brand_icon('roles', 130) %></a><% } %>
-  <% if (can('settings.manage')) { %><a class="tile" href="<%= url('/admin/settings') %>" aria-label="Settings"><%- brand_icon('settings', 130) %></a><% } %>
+<div class="tiles" style="margin:16px 0 20px">
+  <% if (can('users.view')) { %><a class="tile" href="<%= url('/admin/users') %>" ><%- brand_icon('users', 44) %>Users</a><% } %>
+  <% if (can('courses.view_all')) { %><a class="tile" href="<%= url('/admin/courses') %>" ><%- brand_icon('courses', 44) %>Courses</a><% } %>
+  <% if (can('reports.view')) { %><a class="tile" href="<%= url('/admin/reports') %>" ><%- brand_icon('analytics', 44) %>Analytics and reports</a><% } %>
+  <% if (can('roles.manage')) { %><a class="tile" href="<%= url('/admin/roles') %>" ><%- brand_icon('roles', 44) %>Roles and permissions</a><% } %>
+  <% if (can('settings.manage')) { %><a class="tile" href="<%= url('/admin/settings') %>" ><%- brand_icon('settings', 44) %>Settings</a><% } %>
 </div>
 
 <div class="grid-2">

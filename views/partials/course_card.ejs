@@ -4,7 +4,7 @@
     <% if (c.thumbnail_path) { %>
       <img src="<%= url('/thumb/course/' + c.id) %>" width="640" height="360" alt="" loading="lazy" decoding="async">
     <% } else { %>
-      <img class="fallback" src="<%= brand.url('APP_ICON') %>" width="192" height="192" alt="" loading="lazy" decoding="async">
+      <img src="<%= brand.cover(c) %>" width="640" height="360" alt="" loading="lazy" decoding="async">
     <% } %>
   </div>
   <div class="course-body">

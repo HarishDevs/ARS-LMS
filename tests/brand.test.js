@@ -10,7 +10,7 @@ test('brand: every configured asset exists and is non-empty', () => {
   for (const [k, v] of Object.entries(Brand.allPaths())) { const f = path.join(pub, v); assert.ok(fs.existsSync(f) && fs.statSync(f).size > 0, `${k} -> ${v}`); }
 });
 test('brand: identity constants and manifest icon list', () => {
-  assert.equal(Brand.get('APP_NAME'), 'ARS LMS'); assert.equal(Brand.get('BRAND_PRIMARY_COLOR'), '#064A98');
+  assert.equal(Brand.get('APP_NAME'), 'ARS LMS'); assert.equal(Brand.get('BRAND_PRIMARY_COLOR'), '#0B55B0');
   assert.equal(Brand.get('APP_ICONS').length, 8);
 });
 test('brand: no legacy "SF Courses" name and no external hosts in views', () => {

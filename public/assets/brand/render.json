@@ -1,0 +1,141 @@
+[
+ {
+  "svg": "svg/logo-light.svg",
+  "png": "logo-light.png",
+  "w": 1680,
+  "h": 400
+ },
+ {
+  "svg": "svg/logo-dark.svg",
+  "png": "logo-dark.png",
+  "w": 1680,
+  "h": 400
+ },
+ {
+  "svg": "svg/logo-light-card.svg",
+  "png": "logo-print.png",
+  "w": 1260,
+  "h": 300,
+  "opaque": true
+ },
+ {
+  "svg": "svg/mark.svg",
+  "png": "mark.png",
+  "w": 600,
+  "h": 576
+ },
+ {
+  "svg": "svg/favicon.svg",
+  "png": "favicon-16.png",
+  "w": 16,
+  "h": 16
+ },
+ {
+  "svg": "svg/favicon.svg",
+  "png": "favicon-32.png",
+  "w": 32,
+  "h": 32
+ },
+ {
+  "svg": "svg/favicon.svg",
+  "png": "favicon-48.png",
+  "w": 48,
+  "h": 48
+ },
+ {
+  "svg": "svg/favicon.svg",
+  "png": "favicon-64.png",
+  "w": 64,
+  "h": 64
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-72.png",
+  "w": 72,
+  "h": 72
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-96.png",
+  "w": 96,
+  "h": 96
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-128.png",
+  "w": 128,
+  "h": 128
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-144.png",
+  "w": 144,
+  "h": 144
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-152.png",
+  "w": 152,
+  "h": 152
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-192.png",
+  "w": 192,
+  "h": 192
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-384.png",
+  "w": 384,
+  "h": 384
+ },
+ {
+  "svg": "svg/app-icon.svg",
+  "png": "icon-512.png",
+  "w": 512,
+  "h": 512
+ },
+ {
+  "svg": "svg/app-icon-maskable.svg",
+  "png": "maskable-512.png",
+  "w": 512,
+  "h": 512
+ },
+ {
+  "svg": "svg/app-icon-maskable.svg",
+  "png": "apple-180.png",
+  "w": 180,
+  "h": 180
+ },
+ {
+  "svg": "svg/hero.svg",
+  "png": "hero.png",
+  "w": 1600,
+  "h": 1200
+ },
+ {
+  "svg": "svg/banner-wide.svg",
+  "png": "banner-wide.png",
+  "w": 1600,
+  "h": 500
+ },
+ {
+  "svg": "svg/banner-mobile.svg",
+  "png": "banner-mobile.png",
+  "w": 1280,
+  "h": 720
+ },
+ {
+  "svg": "svg/share.svg",
+  "png": "share.png",
+  "w": 1200,
+  "h": 630
+ },
+ {
+  "svg": "svg/splash.svg",
+  "png": "splash.png",
+  "w": 1080,
+  "h": 1920
+ }
+]

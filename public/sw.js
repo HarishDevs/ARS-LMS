@@ -1,13 +1,13 @@
 /* ARS LMS service worker.
    Caches ONLY the static application shell + brand assets (/assets/**) and the offline page.
    Never caches: HTML pages, /api, /stream, /resource, /thumb, /certificate, /admin, POSTs, or anything authenticated. */
-const VERSION = 'ars-lms-v1';
+const VERSION = 'ars-lms-v2';
 const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, '');
 const SHELL = [
   '/offline',
   '/assets/css/app.css', '/assets/js/app.js', '/assets/js/theme.js',
-  '/assets/branding/logos/ars_lms_horizontal_light.png', '/assets/branding/logos/ars_lms_horizontal_dark.png',
-  '/assets/branding/app/icon-192.png', '/assets/branding/favicons/favicon-32.png',
+  '/assets/brand/svg/logo-light.svg', '/assets/brand/svg/logo-dark.svg',
+  '/assets/brand/icon-192.png', '/assets/brand/favicon-32.png',
 ].map(p => SCOPE + p);
 
 self.addEventListener('install', e => {

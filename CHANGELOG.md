@@ -3,6 +3,9 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 2.0.0
+- New design: redrawn logo, favicons, app icons, course covers, illustrations and page layouts (`tools/brand-assets.js`).
+
 ## 1.2.2
 - MP4/WebM videos whose conversion failed earlier now play without pressing Retry.
 - A missing video file is reported as such.

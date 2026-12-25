@@ -267,9 +267,9 @@ module.exports = {
   // ---- PWA ----
   manifest: async (req, res) => {
     const icons = Brand.get('APP_ICONS').map(([size, file]) => ({
-      // 'any' only: the supplied icon has opaque white corners, so it is NOT safe as a maskable icon (see docs/BRANDING.md).
       src: url(Brand.get('APP_ICON_DIR') + '/' + file), sizes: `${size}x${size}`, type: 'image/png', purpose: 'any',
     }));
+    icons.push({ src: url(Brand.get('MASKABLE_ICON')), sizes: '512x512', type: 'image/png', purpose: 'maskable' });
     const m = {
       id: url('/'), name: Brand.get('APP_NAME'), short_name: Brand.get('APP_SHORT_NAME'),
       description: Brand.get('APP_FULL_NAME') + ' — ' + Brand.get('APP_TAGLINE'),

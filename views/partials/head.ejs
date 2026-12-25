@@ -16,13 +16,14 @@ const ogImage = String(process.env.APP_URL || '').replace(/\/+$/, '') + brand.ur
 <meta property="og:title" content="<%= (typeof layoutTitle !== 'undefined' && layoutTitle ? layoutTitle : pageTitle) %>">
 <meta property="og:description" content="<%= pageDesc %>">
 <meta property="og:image" content="<%= ogImage %>">
-<meta property="og:image:width" content="1536"><meta property="og:image:height" content="1024">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="<%= brand.get('APP_SHORT_NAME') %>">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="icon" href="<%= brand.url('FAVICON') %>" sizes="any">
+<link rel="icon" href="<%= brand.url('FAVICON') %>" sizes="32x32">
+<link rel="icon" type="image/svg+xml" href="<%= brand.url('FAVICON_SVG') %>">
 <link rel="icon" type="image/png" sizes="16x16" href="<%= brand.url('FAVICON_16') %>">
 <link rel="icon" type="image/png" sizes="32x32" href="<%= brand.url('FAVICON_32') %>">
 <link rel="icon" type="image/png" sizes="48x48" href="<%= brand.url('FAVICON_48') %>">

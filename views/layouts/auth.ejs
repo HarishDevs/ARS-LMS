@@ -8,17 +8,12 @@
 <a class="skip-link" href="#main">Skip to content</a>
 <div class="auth-wrap">
   <section class="auth-art" aria-hidden="true">
-    <div>
-      <img src="<%= brand.url('LOGO_PRIMARY') %>" width="<%= brand.get('LOGO_PRIMARY_SIZE')[0] %>" height="<%= brand.get('LOGO_PRIMARY_SIZE')[1] %>" alt="" fetchpriority="high" decoding="async">
-      <p><%= brand.get('APP_FULL_NAME') %><br><strong><%= brand.get('APP_TAGLINE') %></strong></p>
-    </div>
+    <h2>Training for everyone who builds ARS.</h2>
+    <p>Watch your courses, take the assessments and keep your certificates in one place.</p>
+    <img src="<%= brand.url('HERO') %>" width="800" height="600" alt="" fetchpriority="high" decoding="async">
   </section>
   <section class="auth-panel">
     <main id="main" class="auth-card">
-      <picture>
-        <source media="(max-width: 900px)" srcset="<%= brand.url('BANNER_MOBILE') %>">
-        <img class="auth-mobile-banner" src="<%= brand.url('BANNER_MOBILE') %>" width="1280" height="720" alt="" decoding="async">
-      </picture>
       <a class="brand-link" href="<%= url('/') %>" aria-label="<%= app_name() %>"><%- include('/partials/logo', { variant: 'light', cls: '', eager: true }) %></a>
       <%- include('/partials/flash') %>
       <%- content %>

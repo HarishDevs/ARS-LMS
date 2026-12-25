@@ -1,13 +1,11 @@
 <% head.title = 'Dashboard'; const first = String((me && me.name) || '').trim().split(' ')[0]; %>
 <div class="hero">
-  <picture>
-    <source media="(max-width: 760px)" srcset="<%= brand.url('BANNER_MOBILE') %>">
-    <img src="<%= brand.url('BANNER_DESKTOP') %>" width="1920" height="600" alt="<%= brand.get('APP_FULL_NAME') %> — <%= brand.get('APP_TAGLINE') %>" fetchpriority="high" decoding="async">
-  </picture>
-</div>
-<div class="welcome">
-  <div><h1>Welcome back, <%= first %></h1><p class="muted" style="margin:0">Here is your learning at a glance.</p></div>
-  <a class="btn" href="<%= url('/courses') %>"><%- icon('book') %> Browse my courses</a>
+  <div>
+    <h1>Welcome back, <%= first %></h1>
+    <p><% if (continue_items.length) { %>Carry on with “<%= continue_items[0].lesson_title %>” from where you stopped.<% } else if (Number(stats.assigned)) { %>Your assigned training is ready when you are.<% } else { %>New training appears here as soon as it is assigned to you.<% } %></p>
+    <% if (continue_items.length) { %><a class="btn" href="<%= url('/lesson/' + continue_items[0].lesson_id) %>"><%- icon('play') %> Resume lesson</a><% } else { %><a class="btn" href="<%= url('/courses') %>"><%- icon('book') %> Browse my courses</a><% } %>
+  </div>
+  <img src="<%= brand.url('HERO') %>" width="800" height="600" alt="" fetchpriority="high" decoding="async">
 </div>
 
 <div class="stats">
@@ -15,7 +13,7 @@
   <div class="stat"><b><%= parseInt(stats.in_progress, 10) %></b><span class="muted">In progress</span></div>
   <div class="stat"><b><%= parseInt(stats.completed, 10) %></b><span class="muted">Completed</span></div>
   <div class="stat"><b><%= stats.hours %></b><span class="muted">Learning hours</span></div>
-  <div class="stat accent"><b><%= parseInt(stats.certificates, 10) %></b><span class="muted">Certificates</span></div>
+  <div class="stat"><b><%= parseInt(stats.certificates, 10) %></b><span class="muted">Certificates</span></div>
 </div>
 
 <% if (continue_items.length) { %>
@@ -23,7 +21,7 @@
   <div class="course-grid">
   <% continue_items.forEach(function (r) { const p = Number(r.duration_seconds) ? Math.min(100, Math.round(Number(r.position_seconds) / Number(r.duration_seconds) * 100)) : 0; %>
     <a class="course-card" href="<%= url('/lesson/' + r.lesson_id) %>">
-      <div class="course-thumb"><img class="fallback" src="<%= brand.url('APP_ICON') %>" width="192" height="192" alt="" loading="lazy"></div>
+      <div class="course-thumb"><img src="<%= brand.cover(r) %>" width="640" height="360" alt="" loading="lazy"></div>
       <div class="course-body"><h3><%= r.lesson_title %></h3><div class="small muted"><%= r.course_title %></div>
         <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100"><span style="width:<%= p %>%"></span></div>
         <div class="small muted">Resume at <%= fdur(parseInt(r.position_seconds, 10)) %></div></div>
@@ -49,7 +47,7 @@
 
 <section class="section" aria-labelledby="h-recent"><h2 id="h-recent">Recently added</h2>
 <% if (!recent.length) { %>
-  <div class="card empty"><%- brand_icon('courses', 132) %><h3>No courses assigned yet</h3><p class="muted">When your administrator assigns a course it will appear here.</p></div>
+  <div class="card empty"><img src="<%= brand.empty('courses') %>" width="320" height="224" alt=""><h3>No courses assigned yet</h3><p class="muted">When your administrator assigns a course it will appear here.</p></div>
 <% } else { %>
   <div class="course-grid"><% recent.forEach(function (c) { %><%- include('/partials/course_card', { c: c }) %><% }) %></div>
 <% } %></section>
@@ -66,7 +64,7 @@
 
 <section class="section" aria-labelledby="h-quick"><h2 id="h-quick">Quick links</h2>
   <div class="tiles">
-    <a class="tile" href="<%= url('/courses') %>" aria-label="My courses"><%- brand_icon('courses', 150) %></a>
-    <a class="tile" href="<%= url('/certificates') %>" aria-label="My certificates"><%- brand_icon('certificates', 150) %></a>
-    <a class="tile" href="<%= url('/notifications') %>" aria-label="Notifications"><%- brand_icon('notifications', 150) %></a>
+    <a class="tile" href="<%= url('/courses') %>"><%- brand_icon('courses', 44) %>My courses</a>
+    <a class="tile" href="<%= url('/certificates') %>"><%- brand_icon('certificates', 44) %>My certificates</a>
+    <a class="tile" href="<%= url('/notifications') %>"><%- brand_icon('notifications', 44) %>Notifications</a>
   </div></section>

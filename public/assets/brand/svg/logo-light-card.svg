@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="840" height="200" viewBox="0 0 840 200"><rect width="840" height="200" fill="#fff"/><g transform="translate(6 8) scale(.96)"><g stroke-linejoin="round" stroke-linecap="round">
+  <path d="M100 4L170 31L100 58L30 31Z" fill="#0A2455"/>
+  <path d="M62 46V72C80 86 120 86 138 72V46L100 61Z" fill="#0A2455"/>
+  <path d="M104 31L154 39V70" fill="none" stroke="#F5B324" stroke-width="4"/>
+  <path d="M147 68H161L165 92H143Z" fill="#F5B324"/>
+  <path d="M14 94C46 84 76 92 97 113V167C74 148 46 142 14 149Z" fill="#FFFFFF" stroke="#0B55B0" stroke-width="6"/>
+  <path d="M186 94C154 84 124 92 103 113V167C126 148 154 142 186 149Z" fill="#FFFFFF" stroke="#0B55B0" stroke-width="6"/>
+  <path d="M6 154V163C42 157 76 165 100 187C124 165 158 157 194 163V154C158 148 124 156 100 177C76 156 42 148 6 154Z" fill="#D81F2A"/>
+  <rect x="62" y="66" width="76" height="52" rx="7" fill="#FFFFFF" stroke="#0A2455" stroke-width="7"/>
+  <path d="M91 79L116 92L91 105Z" fill="#D81F2A"/>
+  <path d="M50 124H150C149 130 145 132 139 132H61C55 132 51 130 50 124Z" fill="#0A2455"/>
+</g></g>
+  <g transform="translate(236 28)"><path transform="translate(0 0)" fill="#0A2455" fill-rule="evenodd" d="M0 100L34 0H62L96 100H70L64.5 82H31.5L26 100ZM37.5 62H58.5L48 28Z"/><path d="M-14 60C18 82 62 76 106 45L95 74C60 97 12 93 -14 60Z" fill="#D81F2A" stroke="#FFFFFF" stroke-width="5" stroke-linejoin="round"/><path transform="translate(104 0)" fill="#0A2455" fill-rule="evenodd" d="M0 0H48C70 0 80 12 80 31C80 46 73 55 62 59L84 100H57L40 64H24V100H0ZM24 21V44H45C52 44 56 40 56 32.5C56 25 52 21 45 21Z"/><path transform="translate(196 0)" fill="#0A2455" fill-rule="evenodd" d="M74 29H50C49 22 44 19 38 19C31 19 27 22 27 27C27 33 34 35 46 38C65 42 77 50 77 69C77 89 61 101 39 101C16 101 1 89 0 69H25C26 77 31 81 40 81C47 81 52 78 52 73C52 66 43 64 32 61C14 56 3 48 3 30C3 11 18 -1 39 -1C60 -1 73 11 74 29Z"/><g transform="translate(316 0)"><g transform="skewX(-10)"><path transform="translate(0 0)" fill="#0B55B0" fill-rule="evenodd" d="M0 0H24V79H66V100H0Z"/><path transform="translate(76 0)" fill="#0B55B0" fill-rule="evenodd" d="M0 0H32L52 56L72 0H104V100H82V32L62 88H42L22 32V100H0Z"/><path transform="translate(190 0)" fill="#0B55B0" fill-rule="evenodd" d="M74 29H50C49 22 44 19 38 19C31 19 27 22 27 27C27 33 34 35 46 38C65 42 77 50 77 69C77 89 61 101 39 101C16 101 1 89 0 69H25C26 77 31 81 40 81C47 81 52 78 52 73C52 66 43 64 32 61C14 56 3 48 3 30C3 11 18 -1 39 -1C60 -1 73 11 74 29Z"/></g></g></g>
+  <text x="236" y="172" font-family="'Segoe UI', Arial, sans-serif" font-size="30" font-weight="700" fill="#5B6B82" textLength="560" lengthAdjust="spacing">LEARNING MANAGEMENT SYSTEM</text></svg>
