@@ -7,6 +7,22 @@ const Logger = require('./core/logger');
 const Session = require('./core/session');
 const Http = require('./http');
 
+const VERSION = require('../package.json').version;
+
+/** Database setup progress. The server listens at once: a failed setup is reported, never a process exit. */
+const db = { ready: true, error: null };
+
+async function setupDatabase() {
+  try {
+    await require('./setup').run();
+    db.ready = true; db.error = null;
+  } catch (e) {
+    db.error = (e && e.code) || 'SETUP_ERROR';
+    Logger.error('database_setup_failed', { code: e && e.code, err: e && e.message, retry_in_seconds: 30 });
+    setTimeout(setupDatabase, 30000).unref();
+  }
+}
+
 /** Build the Express app (exported for tests; start() listens). */
 function createApp() {
   const app = express();
@@ -30,7 +46,8 @@ function createApp() {
   // health + cron hooks (no session, no DB-heavy work). /internal/cron lets cPanel cron (curl) run background jobs
   // on hosts that put idle Node apps to sleep. Requires CRON_KEY; compared in constant time.
   main.get('/healthz', async (req, res) => {
-    try { await require('./core/db').val('SELECT 1'); res.type('text').send('ok'); } catch (e) { Logger.error('db_unavailable', { code: e && e.code, err: e && e.message }); res.status(503).type('text').send('db unavailable'); }
+    if (!db.ready) return res.status(503).type('text').send(`database not ready (${db.error || 'starting'}) v${VERSION}`);
+    try { await require('./core/db').val('SELECT 1'); res.type('text').send(`ok v${VERSION}`); } catch (e) { Logger.error('db_unavailable', { code: e && e.code, err: e && e.message }); res.status(503).type('text').send(`db unavailable (${(e && e.code) || 'ERROR'}) v${VERSION}`); }
   });
   main.get('/internal/cron', async (req, res) => {
     const key = Env.get('CRON_KEY', '');
@@ -40,6 +57,9 @@ function createApp() {
     const lines = await require('./worker').tick();
     return res.type('text').send(lines.join('\n') || 'ok');
   });
+
+  // until the tables exist, answer 503 instead of erroring on the first query
+  main.use((req, res, next) => (db.ready ? next() : res.status(503).set('Retry-After', '15').type('text').send('Starting up. Please try again in a moment.')));
 
   // rawBody: qs turns `q[5][]=x` into a compacted array (id lost) for small numeric keys; controllers needing id-keyed maps re-parse it.
   main.use(express.urlencoded({ extended: true, limit: '2mb', verify: (req, res, buf) => { req.rawBody = buf.toString('utf8'); } }));
@@ -64,16 +84,13 @@ function createApp() {
   return app;
 }
 
-async function start() {
+function start() {
   const configured = !require('./core/config').problems().length;
-  // Create/update the tables before serving. A failed setup stops the start, so a half-applied schema is never served.
-  if (configured) {
-    try { await require('./setup').run(); }
-    catch (e) { Logger.error('database_setup_failed', { code: e && e.code, err: e && e.message }); process.exit(1); }
-  }
+  db.ready = !configured; // unconfigured apps are answered by the "Setup incomplete" page instead
   const app = createApp();
   const port = Env.int('PORT', 3000);
-  const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port }));
+  const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port, version: VERSION }));
+  if (configured) setupDatabase(); // creates/updates tables; requests get 503 until it succeeds
   if (Env.bool('INLINE_WORKER') && configured) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
   return server;
 }

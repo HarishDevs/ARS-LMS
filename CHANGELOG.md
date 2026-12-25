@@ -1,0 +1,21 @@
+# Changelog
+
+Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
+`/healthz` shows the running version.
+
+## 1.1.0
+- Creates and updates database tables at startup; optional first admin from `ADMIN_EMAIL` / `ADMIN_PASSWORD`.
+- Reads GoDaddy's `DB_PASSWORD`; optional `DB_SSL`.
+- Email through GoDaddy's gateway when `SMTP_HOST` is not set.
+- A missing setting or failed database setup is reported instead of stopping the app.
+- Errors are written to the console (GoDaddy Runtime Logs).
+
+## 1.0.0
+- First Node.js edition, ported from the PHP app.
+
+## Releasing
+1. Raise `version` in `package.json` and add an entry here.
+2. Commit, then `git tag -a vX.Y.Z -m "vX.Y.Z"` and `git push origin HEAD:nodejs vX.Y.Z`.
+
+## Going back to an earlier version
+Run `git revert` on the bad commit and push, then Update Preview. This reverts code only, never database changes.
