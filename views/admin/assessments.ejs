@@ -21,7 +21,7 @@ const sub = function (s, n) { return [...String(s == null ? '' : s)].slice(0, n)
         <div class="field"><label for="time_limit_minutes">Time limit (min)</label><input id="time_limit_minutes" name="time_limit_minutes" type="number" min="1"></div>
         <div class="field"><label for="question_count">Questions drawn (blank = all)</label><input id="question_count" name="question_count" type="number" min="1"></div>
         <div class="field"><label for="retake_wait_minutes">Wait between attempts (min)</label><input id="retake_wait_minutes" name="retake_wait_minutes" type="number" min="0" value="0"></div></div>
-      <label class="check"><input type="checkbox" name="shuffle" value="1" checked> Shuffle questions and options</label>
+      <label class="check"><input type="checkbox" name="shuffle" value="1" checked> Shuffle questions</label>
       <label class="check"><input type="checkbox" name="required" value="1" checked> Required to complete the course</label>
       <button class="btn" style="margin-top:10px">Create assessment</button></form>
   </div>

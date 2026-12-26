@@ -1,6 +1,6 @@
 <% head.title = a.title; head.scripts = ['assets/js/assessment.js']; %>
 <div class="row between"><h1><%= a.title %></h1>
-  <% if (t.deadline_at) { %><div class="badge badge-warn" id="timer" data-deadline="<%= deadline_ts %>" role="timer" aria-live="off" style="font-size:1rem">--:--</div><% } %></div>
+  <% if (t.deadline_at) { %><div class="badge badge-warn" id="timer" data-left="<%= seconds_left %>" role="timer" aria-live="off" style="font-size:1rem">--:--</div><% } %></div>
 <form method="post" action="<%= url('/attempt/' + t.id + '/submit') %>" id="attempt-form" class="card"><%- csrf_field() %>
   <% questions.forEach(function (q, i) { const multi = q.type === 'multiple'; %>
   <fieldset class="question" style="border:0;padding:16px 0;margin:0">

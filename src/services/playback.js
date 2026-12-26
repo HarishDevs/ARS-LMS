@@ -43,13 +43,19 @@ async function authorize(user, lessonId, req, takeover = false) {
   if (!playable) return fail(409, 'media_failed', 'Video processing failed. Upload the video as MP4.');
 
   const max = Math.max(1, await Settings.int('video.max_concurrent', 1));
+  const uid = randomHex(16);
+  // lock the person so simultaneous requests cannot all pass the limit
+  const refused = await Db.transaction(async () => {
+    await Db.one('SELECT id FROM users WHERE id = ? FOR UPDATE', [user.id]);
   const active = await Db.all('SELECT id FROM video_sessions WHERE user_id = ? AND ended_at IS NULL AND last_heartbeat_at > (UTC_TIMESTAMP() - INTERVAL ? SECOND)', [user.id, LIVE_SECONDS]);
   if (active.length >= max) {
     if (!takeover) return fail(409, 'playing_elsewhere', 'This account is already playing a video on another device or tab.');
     await Db.exec('UPDATE video_sessions SET ended_at = UTC_TIMESTAMP() WHERE user_id = ? AND ended_at IS NULL', [user.id]);
   }
-  const uid = randomHex(16);
   await Db.insert('video_sessions', { session_uid: uid, user_id: user.id, lesson_id: lessonId, ip_address: req.ip, user_agent: req.ua, last_heartbeat_at: nowStr() });
+    return null;
+  });
+  if (refused) return refused;
   const hls = lesson.media_status === 'ready' && !!lesson.hls_path;
   const ttl = Math.max(60, await Settings.int('video.token_ttl_sec', 300));
   const dur = Math.max(Number(lesson.duration_seconds) || 0, Number(lesson.media_duration) || 0);

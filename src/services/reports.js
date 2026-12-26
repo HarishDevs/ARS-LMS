@@ -25,7 +25,7 @@ async function summary(departmentId = null) {
 
 const employeeProgress = (departmentId = null) => Db.all(
   `SELECT u.employee_id, u.name, d.name AS department, g.name AS designation, COUNT(e.id) AS courses_started, SUM(e.status = 'completed') AS completed,
-          ROUND(COALESCE(SUM(lp_s.sec),0)/3600, 2) AS hours
+          ROUND(COALESCE(MAX(lp_s.sec),0)/3600, 2) AS hours
    FROM users u LEFT JOIN departments d ON d.id = u.department_id LEFT JOIN designations g ON g.id = u.designation_id
    LEFT JOIN enrollments e ON e.user_id = u.id
    LEFT JOIN (SELECT user_id, SUM(watched_seconds) sec FROM lesson_progress GROUP BY user_id) lp_s ON lp_s.user_id = u.id AND e.id IS NOT NULL
@@ -51,14 +51,18 @@ async function pendingMandatory(departmentId = null) {
   const assignments = await Db.all(
     `SELECT a.course_id, a.target_type, a.target_id, a.due_at, c.title FROM course_assignments a JOIN courses c ON c.id = a.course_id
      WHERE a.is_mandatory = 1 AND a.effect = 'allow' AND a.revoked_at IS NULL AND c.status = 'published'
-       AND (a.expires_at IS NULL OR a.expires_at >= UTC_DATE()) AND (a.starts_at IS NULL OR a.starts_at <= UTC_DATE())`);
+       AND (a.expires_at IS NULL OR a.expires_at >= ?) AND (a.starts_at IS NULL OR a.starts_at <= ?)`, [todayStr(), todayStr()]);
   const today = todayStr();
   const done = new Set((await Db.all("SELECT user_id, course_id FROM enrollments WHERE status = 'completed'")).map((r) => `${r.user_id}:${r.course_id}`));
   const users = new Map((await Db.all("SELECT id, employee_id, name, email FROM users WHERE status = 'active'" + (departmentId ? ` AND department_id = ${parseInt(departmentId, 10)}` : ''))).map((u) => [Number(u.id), u]));
+  const blocked = new Set();
+  for (const d of await Db.all("SELECT course_id, target_type, target_id FROM course_assignments WHERE effect = 'deny' AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at >= ?) AND (starts_at IS NULL OR starts_at <= ?)", [todayStr(), todayStr()])) {
+    for (const id of await Assignments.targetUserIds(d.target_type, d.target_id ? Number(d.target_id) : null)) blocked.add(`${id}:${d.course_id}`);
+  }
   for (const a of assignments) {
     for (const uid of await Assignments.targetUserIds(a.target_type, a.target_id ? Number(a.target_id) : null)) {
       const key = `${uid}:${a.course_id}`;
-      if (!users.has(uid) || done.has(key)) continue;
+      if (!users.has(uid) || done.has(key) || blocked.has(key)) continue;
       const overdue = a.due_at && a.due_at < today;
       const cur = out.get(key);
       if (!cur || (a.due_at && (!cur.due_at || a.due_at < cur.due_at))) {

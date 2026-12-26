@@ -36,7 +36,7 @@ const layoutTitle = adminTitle + ' · Admin' + ' · ' + app_name();
       <div><h1><%= adminTitle %></h1><% if (typeof crumbs !== 'undefined' && crumbs) { %><div class="crumbs"><%- crumbs %></div><% } %></div>
       <div class="topbar-actions">
         <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><%- icon('moon', 20) %></button>
-        <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="Notifications"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) %></span><% } %></a>
+        <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="<%= unread ? parseInt(unread, 10) + ' unread notifications' : 'Notifications' %>"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) %></span><% } %></a>
         <form method="post" action="<%= url('/logout') %>"><%- csrf_field() %><button class="btn btn-ghost btn-sm"><%- icon('logout', 16) %> Sign out</button></form>
       </div>
     </header>

@@ -13,8 +13,8 @@ async function issue(userId, courseId, score = null) {
   const user = await Db.one('SELECT u.name, u.employee_id, d.name AS department FROM users u LEFT JOIN departments d ON d.id = u.department_id WHERE u.id = ?', [userId]);
   const course = await Db.one('SELECT title, code, current_version, certificate_validity_days FROM courses WHERE id = ?', [courseId]);
   if (!user || !course) return null;
-  const valid = await Db.one('SELECT id FROM certificates WHERE user_id = ? AND course_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at >= UTC_DATE()) AND course_version = ?',
-    [userId, courseId, course.current_version]);
+  const valid = await Db.one('SELECT id FROM certificates WHERE user_id = ? AND course_id = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at >= ?) AND course_version = ?',
+    [userId, courseId, todayStr(), course.current_version]);
   if (valid) return Number(valid.id);
   if (score === null) {
     score = await Db.val('SELECT MAX(t.score_pct) FROM assessment_attempts t JOIN assessments a ON a.id = t.assessment_id WHERE t.user_id = ? AND a.course_id = ? AND t.passed = 1', [userId, courseId]);

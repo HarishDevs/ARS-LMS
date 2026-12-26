@@ -24,7 +24,7 @@ async function loadUser(req) {
     await destroy(req, hash);
     return null;
   }
-  if (idle > 60) await Db.exec('UPDATE user_sessions SET last_seen_at = UTC_TIMESTAMP() WHERE id = ?', [row.sid]);
+  if (idle > 60 && !(req.method === 'GET' && req.path === '/api/v1/notifications')) await Db.exec('UPDATE user_sessions SET last_seen_at = UTC_TIMESTAMP() WHERE id = ?', [row.sid]);
   const { password_hash, two_factor_secret, sid, revoked_at, last_seen_at, ...user } = row;
   return user;
 }
@@ -98,6 +98,8 @@ async function logout(req) {
   await destroy(req, req.session && req.session.sid ? sha256hex(req.session.sid) : null);
 }
 
+/** Reset links must not outlive the password they were meant to replace. */
+const expireResets = (userId) => Db.exec('UPDATE password_resets SET used_at = UTC_TIMESTAMP() WHERE user_id = ? AND used_at IS NULL', [userId]);
 const revokeAllSessions = (userId) => Db.exec('UPDATE user_sessions SET revoked_at = UTC_TIMESTAMP() WHERE user_id = ? AND revoked_at IS NULL', [userId]);
 
 /** @returns {string[]} policy errors (empty = ok and stored). */
@@ -105,6 +107,7 @@ async function setPassword(userId, plain, mustChange = false) {
   const errs = Validator.passwordErrors(plain, await Settings.int('security.password_min_len', 10));
   if (errs.length) return errs;
   await Db.update('users', { password_hash: hashPassword(plain), must_change_password: mustChange ? 1 : 0 }, 'id = ?', [userId]);
+  await expireResets(userId);
   return [];
 }
 
@@ -121,4 +124,4 @@ async function consumeResetToken(token) {
 }
 const verifyPassword = (plain, hash) => { try { return bcrypt.compareSync(String(plain), String(hash)); } catch (_) { return false; } };
 
-module.exports = { hashPassword, verifyPassword, loadUser, attempt, verifyTwoFactor, login, logout, revokeAllSessions, isLocked, setPassword, createResetToken, consumeResetToken };
+module.exports = { expireResets, hashPassword, verifyPassword, loadUser, attempt, verifyTwoFactor, login, logout, revokeAllSessions, isLocked, setPassword, createResetToken, consumeResetToken };

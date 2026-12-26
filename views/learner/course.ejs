@@ -10,7 +10,7 @@
   <div class="card" style="min-width:240px">
     <div class="small muted">Your progress</div>
     <div style="font-size:1.8rem;font-weight:800;color:var(--link)"><%= Math.trunc(pct) %>%</div>
-    <div class="progress" role="progressbar" aria-valuenow="<%= Math.trunc(pct) %>" aria-valuemin="0" aria-valuemax="100"><span id="course-progress" style="width:<%= pct %>%"></span></div>
+    <div class="progress" role="progressbar" aria-valuenow="<%= Math.trunc(pct) %>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><span id="course-progress" style="width:<%= pct %>%"></span></div>
     <% if (!locked && resume) { %><a class="btn btn-block" style="margin-top:14px" href="<%= url('/lesson/' + resume.lesson_id) %>"><%- icon('play', 16) %> Resume</a><% } %>
     <% if (cert) { %><a class="btn btn-ghost btn-block" style="margin-top:10px" target="_blank" rel="noopener" href="<%= url('/certificate/' + cert.certificate_uid + '.pdf') %>"><%- icon('award', 16) %> Certificate</a><% } %>
   </div>

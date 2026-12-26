@@ -149,6 +149,8 @@ function runFfmpeg(args) {
 /** Worker: transcode one queued asset to AES-128 HLS (or fall back to the protected file stream without FFmpeg). */
 async function processNext() {
   // Preview and published copies share one database but not their files: leave a job to the copy that has the file.
+  // a restart in the middle of a conversion must not leave the video "processing" for ever
+  await Db.exec("UPDATE media_processing_jobs SET status = 'queued' WHERE status = 'running' AND started_at < (UTC_TIMESTAMP() - INTERVAL 6 HOUR)");
   const queued = await Db.all("SELECT j.id, j.media_asset_id, m.storage_path, j.created_at < (UTC_TIMESTAMP() - INTERVAL 1 HOUR) AS stale FROM media_processing_jobs j JOIN media_assets m ON m.id = j.media_asset_id WHERE j.status = 'queued' ORDER BY j.id LIMIT 50");
   const job = queued.find((q) => resolve(q.storage_path) || Number(q.stale));
   if (!job) return null;

@@ -24,7 +24,7 @@ function parse(text) {
     if (r.every((c) => c === '')) return;
     const row = {};
     header.forEach((h, i) => { row[h] = String(r[i] ?? '').trim(); });
-    const [, e] = Validator.check(row, { employee_id: 'required|max:50', name: 'required|max:150', email: 'required|email|max:190' });
+    const [, e] = Validator.check(row, { employee_id: 'required|max:50', name: 'required|max:150', email: 'required|email|max:190', mobile: 'max:30', department: 'max:150', designation: 'max:150' });
     if (seenEmp.has(row.employee_id)) e.employee_id = 'Duplicate employee_id in file.';
     if (seenEmail.has(String(row.email).toLowerCase())) e.email = 'Duplicate email in file.';
     seenEmp.add(row.employee_id); seenEmail.add(String(row.email).toLowerCase());
@@ -55,7 +55,8 @@ async function commit(rows, orgId, actorId) {
       const dept = await lookup('departments', orgId, r.department || '');
       const desig = await lookup('designations', orgId, r.designation || '');
       const existing = await Db.one('SELECT id FROM users WHERE organization_id = ? AND employee_id = ?', [orgId, r.employee_id]);
-      const data = { name: r.name, email: r.email, mobile: r.mobile || null, department_id: dept, designation_id: desig };
+      // an update changes only what the file actually fills in
+      const data = { name: r.name, email: r.email, ...(r.mobile ? { mobile: r.mobile } : {}), ...(dept ? { department_id: dept } : {}), ...(desig ? { designation_id: desig } : {}) };
       let uid;
       if (existing) { await Db.update('users', data, 'id = ?', [existing.id]); uid = Number(existing.id); updated++; }
       else {

@@ -22,6 +22,7 @@ function check(input, rules) {
       clean[field] = null;
       continue;
     }
+    if (typeof v === 'object') { errors[field] = `${label(field)} has an invalid value.`; continue; }
     // min/max mean the value for number fields and the length for text: an employee ID "1001" is text
     const numeric = rs.includes('int') || rs.includes('num');
     for (const r of rs) {

@@ -1,5 +1,5 @@
 <% head.title = title; %>
-<div class="row" style="margin-bottom:14px" role="tablist"><% [['departments', 'Departments'], ['designations', 'Designations'], ['groups', 'User groups']].forEach(function (t) { %><a class="btn <%= tab === t[0] ? '' : 'btn-ghost' %>" href="<%= url('/admin/org?tab=' + t[0]) %>"><%= t[1] %></a><% }) %></div>
+<div class="row" style="margin-bottom:14px" role="group" aria-label="Organisation lists"><% [['departments', 'Departments'], ['designations', 'Designations'], ['groups', 'User groups']].forEach(function (t) { %><a class="btn <%= tab === t[0] ? '' : 'btn-ghost' %>" href="<%= url('/admin/org?tab=' + t[0]) %>"<%- tab === t[0] ? ' aria-current="page"' : '' %>><%= t[1] %></a><% }) %></div>
 <div class="grid-2">
   <div class="card flush table-wrap"><table><thead><tr><th>Name</th><% if (tab === 'departments') { %><th>Code</th><th>Parent</th><% } else if (tab === 'designations') { %><th>Level</th><% } else { %><th>Description</th><% } %><th>Members</th><th></th></tr></thead><tbody>
   <% rows.forEach(function (r) { %><tr><td><%- tab === 'groups' ? '<a href="' + e(url('/admin/groups/' + r.id)) + '">' + e(r.name) + '</a>' : e(r.name) %></td>

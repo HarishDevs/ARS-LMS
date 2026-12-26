@@ -88,9 +88,23 @@ module.exports = {
     if (id && !existing) return res.forbidden();
     const body = req.body || {};
     const [d, err] = Validator.check(body, { code: 'required|max:40|regex:^[A-Za-z0-9._-]+$', title: 'required|max:255', description: 'max:5000', category_id: 'int', trainer_id: 'int',
-      difficulty: 'required|in:beginner,intermediate,advanced', duration_minutes: 'int|min:0', expires_at: 'date', certificate_validity_days: 'int|min:1' });
+      difficulty: 'required|in:beginner,intermediate,advanced', duration_minutes: 'int|min:0|max:100000', expires_at: 'date', certificate_validity_days: 'int|min:1|max:36500' });
     if (!Object.keys(err).length && await Db.val('SELECT id FROM courses WHERE organization_id = ? AND code = ? AND id <> ?', [orgId(req), d.code, id])) err.code = 'Course code already exists.';
     const pre = [...new Set(toArr(body.prereq).map(intval).filter((p) => p !== 0 && p !== id))];
+    if (d.category_id && !(await Db.val('SELECT id FROM course_categories WHERE id = ? AND organization_id = ?', [d.category_id, orgId(req)]))) err.category_id = 'Category does not exist.';
+    if (d.trainer_id && !(await Db.val('SELECT id FROM users WHERE id = ? AND organization_id = ?', [d.trainer_id, orgId(req)]))) err.trainer_id = 'Trainer does not exist.';
+    for (const p of pre) {
+      if (!(await Db.val('SELECT id FROM courses WHERE id = ? AND organization_id = ?', [p, orgId(req)]))) { err.prereq = 'A prerequisite course does not exist.'; break; }
+      // walk what p itself requires: reaching this course again would lock both forever
+      const seen = new Set(); const todo = [p];
+      while (id && todo.length) {
+        const next = todo.pop();
+        if (next === id) { err.prereq = 'These courses would require each other.'; break; }
+        if (seen.has(next)) continue;
+        seen.add(next);
+        for (const r of await Db.all('SELECT prerequisite_course_id AS p FROM course_prerequisites WHERE course_id = ?', [next])) todo.push(Number(r.p));
+      }
+    }
     const title = id ? 'Edit course' : 'New course';
     if (Object.keys(err).length) return res.admin('admin/course_form', { title, c: { ...(existing || {}), ...body }, errors: err, ...(await formData(existing)) }, 422);
     const data = { code: d.code, title: d.title, description: d.description, category_id: d.category_id || null, trainer_id: d.trainer_id || null,
@@ -123,6 +137,11 @@ module.exports = {
     }
     await Db.update('courses', { status: to, published_at: to === 'published' ? nowStr() : c.published_at }, 'id = ?', [id]);
     await audit(req, 'course.status', 'course', id, { to });
+    if (to === 'published' && c.status !== 'published') {
+      for (const a of await Db.all("SELECT target_type, target_id, due_at FROM course_assignments WHERE course_id = ? AND effect = 'allow' AND revoked_at IS NULL", [id])) {
+        await Assignments.notifyTargets(id, a.target_type, a.target_id ? Number(a.target_id) : null, a.due_at);
+      }
+    }
     res.flash('success', `Course is now ${to}.`);
     return res.go(`/admin/courses/${id}`);
   },
@@ -134,8 +153,10 @@ module.exports = {
     if (!c) return res.forbidden();
     const snap = { course: c, modules: await Db.all('SELECT * FROM course_modules WHERE course_id = ? ORDER BY sort_order', [id]),
       lessons: await Db.all('SELECT id, module_id, title, sort_order, status, duration_seconds, media_asset_id FROM lessons WHERE course_id = ? ORDER BY sort_order', [id]) };
-    const v = Number(c.current_version);
+    let v;
     await Db.transaction(async () => {
+      // lock first and read the number inside: simultaneous requests then take turns instead of deadlocking
+      v = Number((await Db.one('SELECT current_version FROM courses WHERE id = ? FOR UPDATE', [id])).current_version);
       await Db.q('INSERT IGNORE INTO course_versions (course_id, version_no, note, snapshot, created_by) VALUES (?,?,?,?,?)', [id, v, substr(req.str('note'), 255) || null, JSON.stringify(snap), uid(req)]);
       await Db.exec('UPDATE courses SET current_version = current_version + 1 WHERE id = ?', [id]);
     });
@@ -178,7 +199,10 @@ module.exports = {
     if (title === '') { res.flash('error', 'Module title is required.'); return res.go(`/admin/courses/${cid}`); }
     const mid = req.int('module_id');
     if (mid) await Db.update('course_modules', { title, description: req.str('description') || null }, 'id = ? AND course_id = ?', [mid, cid]);
-    else await Db.insert('course_modules', { course_id: cid, title, description: req.str('description') || null, sort_order: 1 + Number(await Db.val('SELECT COALESCE(MAX(sort_order),0) FROM course_modules WHERE course_id = ?', [cid])) });
+    else await Db.transaction(async () => {
+      await Db.one('SELECT id FROM courses WHERE id = ? FOR UPDATE', [cid]); // one position each
+      await Db.insert('course_modules', { course_id: cid, title, description: req.str('description') || null, sort_order: 1 + Number(await Db.val('SELECT COALESCE(MAX(sort_order),0) FROM course_modules WHERE course_id = ?', [cid])) });
+    });
     await audit(req, 'module.save', 'course', cid, title);
     return res.go(`/admin/courses/${cid}`);
   },
@@ -225,7 +249,10 @@ module.exports = {
     if (!(await course(req, cid)) || !(await Db.val('SELECT id FROM course_modules WHERE id = ? AND course_id = ?', [mid, cid]))) return res.forbidden();
     const title = substr(req.str('title'), 255);
     if (title === '') { res.flash('error', 'Lesson title is required.'); return res.go(`/admin/courses/${cid}`); }
-    const id = await Db.insert('lessons', { course_id: cid, module_id: mid, title, sort_order: 1 + Number(await Db.val('SELECT COALESCE(MAX(sort_order),0) FROM lessons WHERE module_id = ?', [mid])) });
+    const id = await Db.transaction(async () => {
+      await Db.one('SELECT id FROM course_modules WHERE id = ? FOR UPDATE', [mid]);
+      return Db.insert('lessons', { course_id: cid, module_id: mid, title, sort_order: 1 + Number(await Db.val('SELECT COALESCE(MAX(sort_order),0) FROM lessons WHERE module_id = ?', [mid])) });
+    });
     await audit(req, 'lesson.create', 'lesson', id, title);
     return res.go(`/admin/lessons/${id}`);
   },
@@ -320,10 +347,9 @@ module.exports = {
     if (!(await course(req, cid, false))) return res.notFound();
     const type = req.str('target_type');
     const effect = req.str('effect') === 'deny' ? 'deny' : 'allow';
-    for (const f of ['starts_at', 'due_at', 'expires_at']) {
-      const v = req.str(f);
-      if (v !== '' && !/^\d{4}-\d{1,2}-\d{1,2}$/.test(v)) { res.flash('error', 'Dates must be YYYY-MM-DD.'); return res.go(`/admin/courses/${cid}/access`); }
-    }
+    const [dates, bad] = Validator.check(req.body || {}, { starts_at: 'date', due_at: 'date', expires_at: 'date' });
+    if (dates.starts_at && [dates.due_at, dates.expires_at].some((v) => v && v < dates.starts_at)) bad.order = 'Due and expiry dates cannot be before the start date.';
+    if (Object.keys(bad).length) { res.flash('error', Object.values(bad).join(' ')); return res.go(`/admin/courses/${cid}/access`); }
     const targets = [];
     if (type === 'user') {
       for (const emp of req.str('employee_ids').split(/[\s,;]+/).filter(Boolean)) {
@@ -337,7 +363,7 @@ module.exports = {
       if (!(await inOwnDept(req, type, t))) { res.flash('error', OWN_DEPT); return res.go(`/admin/courses/${cid}/access`); }
     }
     for (const t of targets) {
-      await Assignments.create(orgId(req), cid, type, t, effect, req.str('mandatory') === '1', req.str('starts_at') || null, req.str('due_at') || null, req.str('expires_at') || null, uid(req), req.str('note'));
+      await Assignments.create(orgId(req), cid, type, t, effect, req.str('mandatory') === '1', req.str('starts_at') || null, req.str('due_at') || null, req.str('expires_at') || null, uid(req), substr(req.str('note'), 255));
     }
     res.flash('success', `${targets.length} assignment(s) created.`);
     return res.go(`/admin/courses/${cid}/access`);
@@ -358,6 +384,8 @@ module.exports = {
     if (!dept && !des && !role) { res.flash('error', 'Pick at least one condition (department, designation or role).'); return res.go(`/admin/courses/${cid}/access`); }
     const own = Permissions.scopedDept(req.perms, req.user);
     if (own && dept !== own) { res.flash('error', OWN_DEPT); return res.go(`/admin/courses/${cid}/access`); }
+    const days = req.str('due_days');
+    if (days !== '' && !(/^\d+$/.test(days) && Number(days) >= 1 && Number(days) <= 3650)) { res.flash('error', 'Due days must be between 1 and 3650.'); return res.go(`/admin/courses/${cid}/access`); }
     await Db.insert('assignment_rules', { organization_id: orgId(req), course_id: cid, department_id: dept, designation_id: des, role_id: role, is_mandatory: req.str('mandatory') === '1' ? 1 : 0, due_days: req.int('due_days') || null });
     // Apply to everyone who already matches.
     let n = 0;
@@ -388,7 +416,7 @@ module.exports = {
   assessmentSave: async (req, res) => {
     const cid = intval(req.params.id);
     if (!(await course(req, cid)) || !can(req, 'assessments.manage')) return res.forbidden();
-    const [d, err] = Validator.check(req.body || {}, { title: 'required|max:255', pass_pct: 'required|num|min:1|max:100', max_attempts: 'int|min:0', time_limit_minutes: 'int|min:1', question_count: 'int|min:1', retake_wait_minutes: 'int|min:0' });
+    const [d, err] = Validator.check(req.body || {}, { title: 'required|max:255', pass_pct: 'required|num|min:1|max:100', max_attempts: 'int|min:0|max:1000', time_limit_minutes: 'int|min:1|max:1440', question_count: 'int|min:1|max:1000', retake_wait_minutes: 'int|min:0|max:525600' });
     if (Object.keys(err).length) { for (const e of Object.values(err)) res.flash('error', e); return res.go(`/admin/courses/${cid}/assessments`); }
     const id = await Db.insert('assessments', { course_id: cid, title: d.title, instructions: req.str('instructions') || null, pass_pct: floatval(d.pass_pct), max_attempts: d.max_attempts || 0,
       time_limit_minutes: d.time_limit_minutes || null, question_count: d.question_count || null, retake_wait_minutes: d.retake_wait_minutes || 0, shuffle: req.str('shuffle') === '1' ? 1 : 0,
@@ -409,8 +437,14 @@ module.exports = {
       await Db.exec("UPDATE assessments SET status = 'published' WHERE id = ?", [aid]);
     } else if (act === 'unpublish') await Db.exec("UPDATE assessments SET status = 'draft' WHERE id = ?", [aid]);
     else if (act === 'link') {
-      await Db.exec('DELETE FROM assessment_questions WHERE assessment_id = ?', [aid]);
-      for (const qid of toArr((req.body || {}).questions).map(intval)) await Db.q('INSERT IGNORE INTO assessment_questions (assessment_id, question_id) SELECT ?, id FROM questions WHERE id = ? AND course_id = ?', [aid, qid, cid]);
+      const wanted = toArr((req.body || {}).questions).map((v) => intval(v)).filter(Boolean);
+      if (!wanted.length && await Db.val("SELECT id FROM assessments WHERE id = ? AND status = 'published'", [aid])) {
+        res.flash('error', 'A published assessment needs at least one question. Unpublish it first.'); return res.go(`/admin/courses/${cid}/assessments`);
+      }
+      await Db.transaction(async () => {
+        await Db.exec('DELETE FROM assessment_questions WHERE assessment_id = ?', [aid]);
+        for (const qid of wanted) await Db.q('INSERT IGNORE INTO assessment_questions (assessment_id, question_id) SELECT ?, id FROM questions WHERE id = ? AND course_id = ?', [aid, qid, cid]);
+      });
     }
     await audit(req, 'assessment.' + act, 'assessment', aid);
     res.flash('success', 'Updated.');
@@ -423,15 +457,20 @@ module.exports = {
     const body = req.body || {};
     const type = ['single', 'multiple', 'truefalse'].includes(req.str('type')) ? req.str('type') : 'single';
     const text = substr(req.str('text'), 2000);
-    const opts = type === 'truefalse' ? ['True', 'False'] : toArr(body.opt).map((o) => substr(String(o ?? '').trim(), 500)).filter((o) => o !== '');
-    const correct = toArr(body.correct).map(intval);
-    const valid = correct.filter((i) => i >= 0 && i < opts.length);
+    // blank rows are dropped, so pair every option with its tick BEFORE filtering
+    const ticked = new Set(toArr(body.correct).map((v) => intval(v)));
+    const rows = (type === 'truefalse' ? ['True', 'False'] : toArr(body.opt))
+      .map((o, i) => ({ text: substr(String(o ?? '').trim(), 500), ok: ticked.has(i) })).filter((o) => o.text !== '');
+    const opts = rows.map((o) => o.text);
+    const valid = rows.map((o, i) => (o.ok ? i : -1)).filter((i) => i >= 0);
+    const points = floatval(body.points === undefined ? 1 : body.points);
+    if (points > 100) { res.flash('error', 'Marks for one question cannot exceed 100.'); return res.go(`/admin/courses/${cid}/assessments`); }
     if (text === '' || opts.length < 2 || !valid.length || (type !== 'multiple' && valid.length !== 1)) {
       res.flash('error', 'A question needs text, at least two options and the correct answer(s) (exactly one unless multiple-select).');
       return res.go(`/admin/courses/${cid}/assessments`);
     }
     await Db.transaction(async () => {
-      const qid = await Db.insert('questions', { course_id: cid, type, text, explanation: req.str('explanation') || null, points: Math.max(0.5, floatval(body.points === undefined ? 1 : body.points)) });
+      const qid = await Db.insert('questions', { course_id: cid, type, text, explanation: req.str('explanation') || null, points: Math.max(0.5, points) });
       for (const [i, o] of opts.entries()) await Db.insert('question_options', { question_id: qid, text: o, is_correct: valid.includes(i) ? 1 : 0, sort_order: i });
     });
     await audit(req, 'question.create', 'course', cid);
@@ -441,7 +480,10 @@ module.exports = {
 
   questionDelete: async (req, res) => {
     const cid = intval(req.params.id);
-    if ((await course(req, cid)) && can(req, 'assessments.manage')) await Db.exec('DELETE FROM questions WHERE id = ? AND course_id = ?', [intval(req.params.qid), cid]);
+    if ((await course(req, cid)) && can(req, 'assessments.manage')) {
+      await Db.exec('DELETE FROM questions WHERE id = ? AND course_id = ?', [intval(req.params.qid), cid]);
+      await Db.exec("UPDATE assessments SET status = 'draft' WHERE course_id = ? AND status = 'published' AND NOT EXISTS (SELECT 1 FROM assessment_questions aq WHERE aq.assessment_id = assessments.id)", [cid]);
+    }
     return res.go(`/admin/courses/${cid}/assessments`);
   },
 };

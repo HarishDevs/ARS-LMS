@@ -146,8 +146,16 @@ A.userSave = async (req, res) => {
   if (!can(req, 'users.manage_all')) c.department_id = req.user.department_id; // dept admins cannot move users out of scope
   if (!Object.keys(err).length && await Db.val('SELECT id FROM users WHERE email = ? AND id <> ?', [c.email, id])) err.email = 'Email already in use.';
   if (!Object.keys(err).length && await Db.val('SELECT id FROM users WHERE organization_id = ? AND employee_id = ? AND id <> ?', [orgId(req), c.employee_id, id])) err.employee_id = 'Employee ID already in use.';
+  for (const [field, table] of [['department_id', 'departments'], ['designation_id', 'designations'], ['manager_id', 'users']]) {
+    if (c[field] && !(await Db.val(`SELECT id FROM ${table} WHERE id = ? AND organization_id = ?`, [c[field], orgId(req)]))) err[field] = 'That choice no longer exists.';
+  }
   const roleIds = toInts(body.roles);
   for (const rid of roleIds) { if (!(await canGrantRole(req, rid))) err.roles = 'You cannot grant a role with more privileges than your own.'; }
+  const boss = Number(await Db.val("SELECT id FROM roles WHERE slug = 'super_admin'"));
+  if (id && !roleIds.includes(boss) && await Db.val('SELECT 1 FROM user_roles WHERE user_id = ? AND role_id = ?', [id, boss]) && await canGrantRole(req, boss)
+    && !(await Db.val("SELECT 1 FROM user_roles ur JOIN users u ON u.id = ur.user_id WHERE ur.role_id = ? AND u.status = 'active' AND u.id <> ? LIMIT 1", [boss, id]))) {
+    err.roles = 'This is the only Super Admin: give the role to someone else first.';
+  }
   if (Object.keys(err).length) {
     return res.admin('admin/user_form', { title: id ? 'Edit user' : 'New user', u: { ...(existing || {}), ...body }, errors: err, ...(await userFormData(existing)) }, 422);
   }
@@ -161,6 +169,7 @@ A.userSave = async (req, res) => {
     if (id) {
       await Db.update('users', data, 'id = ?', [id]);
       if (pw !== '') await Db.update('users', { password_hash: Auth.hashPassword(pw), must_change_password: 1 }, 'id = ?', [id]);
+      if (pw !== '') await Auth.expireResets(id);
       userId = id;
     } else {
       userId = await Db.insert('users', { ...data, organization_id: orgId(req), password_hash: Auth.hashPassword(pw), must_change_password: 1 });
@@ -207,6 +216,7 @@ A.userResetPassword = async (req, res) => {
   const pw = CsvImport.randomPassword();
   await Db.update('users', { password_hash: Auth.hashPassword(pw), must_change_password: 1 }, 'id = ?', [u.id]);
   await Auth.revokeAllSessions(Number(u.id));
+  await Auth.expireResets(Number(u.id));
   await audit(req, 'user.password_reset', 'user', u.id);
   res.flash('success', `Temporary password for ${u.name}: ${pw} (shown once; they must change it at next sign-in).`);
   return res.go('/admin/users');
@@ -253,6 +263,10 @@ A.import = async (req, res) => {
     }
   }
   const ownDept = Permissions.scopedDept(req.perms, req.user);
+  for (const r of parsed.rows) {
+    const clash = await Db.one('SELECT employee_id FROM users WHERE email = ? AND employee_id <> ?', [r.email, r.employee_id]);
+    if (clash) return importPage(res, null, [`${r.employee_id}: email already belongs to ${clash.employee_id}.`], 422);
+  }
   for (const r of parsed.rows) { // an import updates existing accounts: same protection as editing them one by one
     const old = await Db.one('SELECT id, department_id FROM users WHERE organization_id = ? AND employee_id = ?', [orgId(req), r.employee_id]);
     if (!old) continue;
@@ -306,6 +320,13 @@ A.orgDelete = async (req, res) => {
   const tab = req.params.type;
   const table = { departments: 'departments', designations: 'designations', groups: 'user_groups' }[tab];
   const id = parseInt(req.params.id, 10) || 0;
+  const target = { departments: 'department', designations: 'designation', groups: 'group' }[tab];
+  // removing a target would silently lift blocks and orphan rules
+  if (table && (await Db.val('SELECT id FROM course_assignments WHERE target_type = ? AND target_id = ? AND revoked_at IS NULL LIMIT 1', [target, id])
+    || (tab !== 'groups' && await Db.val(`SELECT id FROM assignment_rules WHERE ${target}_id = ? LIMIT 1`, [id])))) {
+    res.flash('error', 'Courses are still assigned or blocked through this. Revoke those first.');
+    return res.go(`/admin/org?tab=${tab}`);
+  }
   if (table) {
     await Db.exec(`DELETE FROM ${table} WHERE id = ?`, [id]);
     await audit(req, `org.${tab}.delete`, tab, id);

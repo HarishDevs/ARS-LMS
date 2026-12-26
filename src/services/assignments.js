@@ -28,10 +28,19 @@ async function notifyTargets(courseId, type, targetId, due) {
 
 async function create(orgId, courseId, type, targetId, effect, mandatory, starts, due, expires, by, note = '') {
   if (!TYPES.includes(type) || !['allow', 'deny'].includes(effect)) throw new Error('bad assignment');
-  const id = await Db.insert('course_assignments', {
-    organization_id: orgId, course_id: courseId, target_type: type, target_id: type === 'all' ? null : targetId, effect,
-    is_mandatory: mandatory ? 1 : 0, starts_at: starts || null, due_at: due || null, expires_at: expires || null, assigned_by: by, note: note || null,
+  const target = type === 'all' ? null : targetId;
+  const { id, existed } = await Db.transaction(async () => {
+    await Db.one('SELECT id FROM courses WHERE id = ? FOR UPDATE', [courseId]);
+    // an identical live assignment is not stored twice: revoking one copy would leave the access in place
+    const same = await Db.val(`SELECT id FROM course_assignments WHERE course_id = ? AND target_type = ? AND target_id <=> ? AND effect = ? AND revoked_at IS NULL
+      AND is_mandatory = ? AND starts_at <=> ? AND due_at <=> ? AND expires_at <=> ?`, [courseId, type, target, effect, mandatory ? 1 : 0, starts || null, due || null, expires || null]);
+    if (same) return { id: Number(same), existed: true };
+    return { id: await Db.insert('course_assignments', {
+      organization_id: orgId, course_id: courseId, target_type: type, target_id: target, effect,
+      is_mandatory: mandatory ? 1 : 0, starts_at: starts || null, due_at: due || null, expires_at: expires || null, assigned_by: by, note: note || null,
+    }), existed: false };
   });
+  if (existed) return id;
   await Audit.log(by, 'assignment.create', 'course', courseId, { type, targetId, effect, mandatory });
   if (effect === 'allow') await notifyTargets(courseId, type, targetId, due);
   return id;
@@ -52,7 +61,7 @@ async function applyRulesToUser(userId) {
     if ((r.department_id && Number(r.department_id) !== Number(u.department_id))
       || (r.designation_id && Number(r.designation_id) !== Number(u.designation_id))
       || (r.role_id && !roleIds.includes(Number(r.role_id)))) continue;
-    const exists = await Db.val("SELECT id FROM course_assignments WHERE course_id = ? AND target_type = 'user' AND target_id = ? AND effect = 'allow' AND revoked_at IS NULL AND note = 'auto-rule'", [r.course_id, userId]);
+    const exists = await Db.val("SELECT id FROM course_assignments WHERE course_id = ? AND target_type = 'user' AND target_id = ? AND effect = 'allow' AND note = 'auto-rule'", [r.course_id, userId]);
     if (exists) continue;
     const due = r.due_days ? todayStr(86400 * Number(r.due_days)) : null;
     await Db.insert('course_assignments', {
@@ -64,4 +73,4 @@ async function applyRulesToUser(userId) {
   return n;
 }
 
-module.exports = { TYPES, create, revoke, targetUserIds, applyRulesToUser };
+module.exports = { notifyTargets, TYPES, create, revoke, targetUserIds, applyRulesToUser };

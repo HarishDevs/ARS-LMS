@@ -5,6 +5,7 @@ const Media = require('./services/media');
 const Notifier = require('./services/notifier');
 const Settings = require('./services/settings');
 const Assignments = require('./services/assignments');
+const AccessPolicy = require('./services/accesspolicy');
 const Audit = require('./services/audit');
 const { todayStr } = require('./core/util');
 
@@ -27,8 +28,12 @@ async function tick() {
       for (const uid of await Assignments.targetUserIds(a.target_type, a.target_id ? Number(a.target_id) : null)) {
         if (await Db.val("SELECT id FROM enrollments WHERE user_id = ? AND course_id = ? AND status = 'completed'", [uid, a.course_id])) continue;
         const over = a.due_at < todayStr();
-        await Notifier.send(uid, over ? 'overdue' : 'due_soon', (over ? 'Overdue: ' : 'Due soon: ') + a.title, 'Due ' + a.due_at, '/course/' + a.course_id,
-          `${over ? 'ov:' : 'ds:'}${a.course_id}:${uid}:${a.due_at}`);
+        const key = `${over ? 'ov:' : 'ds:'}${a.course_id}:${uid}:${a.due_at}`;
+        if (await Db.val('SELECT id FROM notifications WHERE user_id = ? AND dedupe_key = ?', [uid, key])) continue;
+        // never chase people who are blocked, not yet started or no longer assigned
+        const user = await Db.one("SELECT * FROM users WHERE id = ? AND status = 'active'", [uid]);
+        if (!user || !(await AccessPolicy.checkCourse(user, Number(a.course_id), null, null, false)).entitled) continue;
+        await Notifier.send(uid, over ? 'overdue' : 'due_soon', (over ? 'Overdue: ' : 'Due soon: ') + a.title, 'Due ' + a.due_at, '/course/' + a.course_id, key);
       }
     }
     await Db.exec('DELETE FROM video_sessions WHERE last_heartbeat_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY)');

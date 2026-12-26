@@ -21,7 +21,7 @@
     <% if (!top.length) { %><p class="muted">No published courses yet.</p><% } %>
     <% top.forEach(function (t) { const enrolled = Number(t.enrolled) || 0; const done = Number(t.done) || 0; const p = enrolled ? Math.round(done / enrolled * 100) : 0; %>
       <div style="margin:10px 0"><div class="row between"><span><%= t.title %></span><span class="small muted"><%= done %>/<%= enrolled %></span></div>
-      <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100"><span style="width:<%= p %>%"></span></div></div>
+      <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><span style="width:<%= p %>%"></span></div></div>
     <% }) %></div>
   <div class="card"><h2>Department completion</h2>
     <div class="table-wrap"><table><thead><tr><th>Department</th><th>Users</th><th>Completion</th></tr></thead><tbody>

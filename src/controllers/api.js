@@ -71,6 +71,12 @@ module.exports = {
     const sid = String(req.params.sid);
     const event = ['heartbeat', 'play', 'pause', 'seek', 'ended', 'rate'].includes(b.event === undefined ? 'heartbeat' : b.event) ? (b.event === undefined ? 'heartbeat' : b.event) : 'heartbeat';
     const pos = Math.max(0, toInt(b.position));
+    // access can be removed while a video is open: stop counting as soon as it is
+    const watching = await Db.one('SELECT l.course_id, l.id FROM video_sessions vs JOIN lessons l ON l.id = vs.lesson_id WHERE vs.session_uid = ? AND vs.user_id = ?', [sid, uid(req)]);
+    if (watching && !(await AccessPolicy.checkCourse(req.user, Number(watching.course_id), req.ip, Number(watching.id), false)).allowed) {
+      await Playback.end(sid, uid(req));
+      return res.fail('forbidden', 'You no longer have access to this lesson.', 403);
+    }
     const alive = await Playback.beat(sid, uid(req), event, pos);
     if (!alive) return res.fail('session_ended', 'Playback session has ended.', 409);
     const lesson = await Db.one('SELECT l.* FROM video_sessions vs JOIN lessons l ON l.id = vs.lesson_id WHERE vs.session_uid = ? AND vs.user_id = ?', [sid, uid(req)]);

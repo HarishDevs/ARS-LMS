@@ -20,7 +20,7 @@
     </form>
     <div class="topbar-actions">
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><%- icon('moon', 20) %></button>
-      <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="Notifications<%= unread ? ', ' + parseInt(unread, 10) + ' unread' : '' %>"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) > 99 ? '99+' : parseInt(unread, 10) %></span><% } %></a>
+      <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="<%= unread ? (parseInt(unread, 10) > 99 ? '99+' : parseInt(unread, 10)) + ' unread notifications' : 'Notifications' %>"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) > 99 ? '99+' : parseInt(unread, 10) %></span><% } %></a>
       <a class="icon-btn" href="<%= url('/account') %>" aria-label="My account"<%- nav_current('/account') %>><%- icon('user', 20) %></a>
       <% if (can_any('courses.view_all', 'users.view', 'reports.view', 'settings.manage', 'audit.view')) { %>
         <a class="btn btn-ghost btn-sm" href="<%= url('/admin') %>"><%- icon('shield', 16) %> Admin</a>

@@ -243,6 +243,8 @@ dialog::backdrop { background: rgba(6,23,55,.6); }
 
 /* ---- Responsive ---- */
 .badge { white-space: nowrap; }
+@media (max-width: 900px) { .nav a svg { display: none; } .nav { margin-left: 0; } .nav a { padding: 0 8px; } .topbar .logo { width: 140px; } }
+@media (max-width: 360px) { .topbar-in { gap: 6px; padding: 0 8px; } .topbar .logo { width: 104px; } .topbar-actions { gap: 0; } }
 .table-wrap td > .small, td.small { white-space: nowrap; }
 @media (max-width: 900px) { .topbar-actions .btn { display: none; } } /* Admin link is also on the Account page */
 @media (max-width: 1024px) { .table-wrap td { white-space: nowrap; } } /* tables scroll sideways instead of squeezing */

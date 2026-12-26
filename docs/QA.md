@@ -1,5 +1,7 @@
 # ARS LMS QA and remediation log
 
+The later, deeper round (2.2.0) is in [qa/](qa/QA_PROGRESS.md) and supersedes the results and readiness below.
+
 Persistent record of testing. Update it when something is tested, fixed or found. Last run: 25 Dec 2026, version 2.1.0.
 
 ## Architecture
@@ -69,8 +71,10 @@ Load check with 3,000 users on a local machine: admin and learner pages 17 to 48
 
 ## Open items
 
+Decided 26 Dec 2026:
+- Video completion stays as it is; no 90% watched requirement. A learner can skip to the end of a video, or send "ended", and be marked complete.
+
 Decisions needed:
-- A learner can skip to the end of a video, or send "ended", and be marked complete. Requiring 90% watched is a business rule that has not been approved.
 - No screen revokes a certificate, although the permission and the revoked state exist.
 - The "Backups enabled" setting does nothing. Backups depend on the host. Confirm what GoDaddy keeps and test a restore.
 - Trainers can read reports about all employees.
@@ -86,4 +90,4 @@ No error monitoring is configured; problems appear only in GoDaddy's runtime log
 
 ## Readiness
 
-**Not ready** for certified training until uploads are shown to survive publishing, email is confirmed, a backup restore is tried and the video completion rule is decided. No known unfixed security defect in the tested scope.
+**Not ready** for certified training until uploads are shown to survive publishing, email is confirmed and a backup restore is tried. No known unfixed security defect in the tested scope.

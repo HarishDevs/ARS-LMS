@@ -211,7 +211,7 @@ module.exports = {
     const a = await assessmentFor(req, Number(t.assessment_id));
     if (!a) return res.forbidden();
     if (t.status !== 'in_progress') return res.go('/attempt/' + t.id + '/result');
-    return res.view('learner/attempt', { t, a, questions: await Assessments.questionsFor(t), deadline_ts: t.deadline_at ? utcTs(t.deadline_at) : 0 });
+    return res.view('learner/attempt', { t, a, questions: await Assessments.questionsFor(t), seconds_left: t.deadline_at ? Math.max(0, utcTs(t.deadline_at) - Math.floor(Date.now() / 1000)) : 0 });
   },
 
   attemptSubmit: async (req, res) => {

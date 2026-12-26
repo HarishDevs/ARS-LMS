@@ -23,7 +23,7 @@
     <a class="course-card" href="<%= url('/lesson/' + r.lesson_id) %>">
       <div class="course-thumb"><img src="<%= brand.cover(r) %>" width="640" height="360" alt="" loading="lazy"></div>
       <div class="course-body"><h3><%= r.lesson_title %></h3><div class="small muted"><%= r.course_title %></div>
-        <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100"><span style="width:<%= p %>%"></span></div>
+        <div class="progress" role="progressbar" aria-valuenow="<%= p %>" aria-valuemin="0" aria-valuemax="100" aria-label="Progress"><span style="width:<%= p %>%"></span></div>
         <div class="small muted">Resume at <%= fdur(parseInt(r.position_seconds, 10)) %></div></div>
     </a>
   <% }) %>

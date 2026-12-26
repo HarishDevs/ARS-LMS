@@ -1,7 +1,7 @@
 /* ARS LMS service worker.
    Caches ONLY the static application shell + brand assets (/assets/**) and the offline page.
    Never caches: HTML pages, /api, /stream, /resource, /thumb, /certificate, /admin, POSTs, or anything authenticated. */
-const VERSION = 'ars-lms-v3';
+const VERSION = 'ars-lms-v4';
 const SCOPE = new URL(self.registration.scope).pathname.replace(/\/$/, '');
 const SHELL = [
   '/offline',

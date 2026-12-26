@@ -74,6 +74,10 @@ function createApp() {
   main.use((req, res) => res.fail('not_found', 'Not found', 404));
   // eslint-disable-next-line no-unused-vars
   main.use((err, req, res, next) => {
+    const status = Number(err && (err.status || err.statusCode));
+    if (status >= 400 && status < 500 && !res.headersSent) return res.status(status).type('text').send('Bad request'); // the caller's mistake, not ours
+    // two people (or two clicks) saved the same unique thing at the same moment: the first one won
+    if (err && err.code === 'ER_DUP_ENTRY' && !res.headersSent) return res.status(409).type('text').send('Already saved by another request. Go back and refresh the page.');
     Logger.error('unhandled', { path: req.path, err: err && err.message, stack: err && err.stack && err.stack.split('\n')[1] });
     if (res.headersSent) return res.end();
     if (!res.fail) return res.status(500).type('text').send('Server error');

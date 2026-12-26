@@ -100,6 +100,15 @@ test('helpers: escaping, dates, badges', () => {
   assert.ok(h.status_badge('in_progress').includes('badge-info'));
 });
 
+require('node:test')('business dates follow the local calendar, not UTC', () => {
+  const assert = require('node:assert');
+  const { todayStr } = require('../src/core/util');
+  const real = Date.now; const zone = process.env.APP_TIMEZONE;
+  process.env.APP_TIMEZONE = 'Asia/Kolkata';
+  Date.now = () => Date.parse('2026-12-31T20:00:00Z'); // 01:30 on 1 January in India
+  try { assert.strictEqual(todayStr(), '2027-01-01'); assert.strictEqual(todayStr(86400), '2027-01-02'); }
+  finally { Date.now = real; if (zone === undefined) delete process.env.APP_TIMEZONE; else process.env.APP_TIMEZONE = zone; }
+});
 require('node:test')('all-digit text is checked by length, number fields by value', () => {
   const assert = require('node:assert');
   const { check } = require('../src/core/validator');

@@ -1,5 +1,6 @@
 'use strict';
 const crypto = require('crypto');
+const Env = require('./env');
 
 const pad = (n) => String(n).padStart(2, '0');
 
@@ -8,8 +9,9 @@ function nowStr(offsetSec = 0) {
   const d = new Date(Date.now() + offsetSec * 1000);
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}`;
 }
-/** UTC "YYYY-MM-DD". */
-const todayStr = (offsetSec = 0) => nowStr(offsetSec).slice(0, 10);
+/** Calendar date "YYYY-MM-DD" where the business is (APP_TIMEZONE): due and expiry dates are local days. */
+const todayStr = (offsetSec = 0) => new Intl.DateTimeFormat('en-CA', { timeZone: Env.get('APP_TIMEZONE', 'Asia/Kolkata'), year: 'numeric', month: '2-digit', day: '2-digit' })
+  .format(new Date(Date.now() + offsetSec * 1000));
 /** Unix seconds of a stored UTC datetime/date string (like strtotime("$x UTC")). NaN-safe -> 0. */
 function utcSec(s) {
   if (!s) return 0;

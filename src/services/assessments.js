@@ -11,6 +11,14 @@ async function expire(attempt) {
 
 /** @returns {{ok:boolean,error?:string,attempt?:object}} */
 async function start(userId, assessment) {
+  // one start at a time per person: simultaneous clicks would otherwise create the same attempt number twice
+  return Db.transaction(async () => {
+    await Db.one('SELECT id FROM users WHERE id = ? FOR UPDATE', [userId]);
+    return startLocked(userId, assessment);
+  });
+}
+
+async function startLocked(userId, assessment) {
   const open = await Db.one("SELECT * FROM assessment_attempts WHERE assessment_id = ? AND user_id = ? AND status = 'in_progress'", [assessment.id, userId]);
   if (open) {
     if (open.deadline_at && utcSec(open.deadline_at) + 30 < nowSec()) await expire(open);
@@ -69,6 +77,7 @@ async function submit(attempt, assessment, answers) {
     // the first submit closes the attempt; a second one arriving at the same time changes nothing
     if (!(await Db.exec("UPDATE assessment_attempts SET status='submitted', submitted_at = UTC_TIMESTAMP(), score_pct = ?, passed = ? WHERE id = ? AND status = 'in_progress'", [res.pct, passed ? 1 : 0, attempt.id]))) return false;
     for (const [qid, sel] of Object.entries(clean)) {
+      if (!res.detail[qid]) continue; // question deleted while the attempt was open
       await Db.q(`INSERT INTO assessment_answers (attempt_id, question_id, selected_option_ids, is_correct, points_awarded) VALUES (?,?,?,?,?)
                   ON DUPLICATE KEY UPDATE selected_option_ids = VALUES(selected_option_ids), is_correct = VALUES(is_correct), points_awarded = VALUES(points_awarded)`,
       [attempt.id, qid, sel.join(','), res.detail[qid].correct ? 1 : 0, res.detail[qid].points]);

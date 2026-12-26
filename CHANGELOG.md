@@ -3,6 +3,12 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 2.2.0
+
+- Fixed: wrong answer key with a blank option; tests failing after a question was deleted; CSV import erasing department and mobile; completion after access was removed; blocks lifted by deleting a group.
+- Fixed: simultaneous saves, dates judged in UTC, server errors on bad input, reminders to blocked people, video replay message, accessibility and narrow-screen faults.
+- Details: docs/qa/.
+
 ## 2.1.0
 - Loading animations: page changes, form buttons, start-up screen, video preparing and buffering, uploads, course pictures.
 - A form can no longer be sent twice by clicking again.

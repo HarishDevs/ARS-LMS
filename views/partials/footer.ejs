@@ -1,6 +1,6 @@
 <footer class="footer">
   <div class="footer-in">
-    <a class="brand-link" href="<%= url('/') %>"><%- include('/partials/logo', { variant: 'light', cls: '', eager: false }) %></a>
+    <a class="brand-link" href="<%= url('/') %>" aria-label="<%= app_name() %> home"><%- include('/partials/logo', { variant: 'light', cls: '', eager: false }) %></a>
     <div class="small muted">
       © <%= new Date().getFullYear() %> ARS. All rights reserved.
     </div>
