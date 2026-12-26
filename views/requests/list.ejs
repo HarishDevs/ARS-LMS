@@ -1,0 +1,9 @@
+<% head.title = 'Course requests'; %>
+<div class="row between page-head"><div><h1>Course requests</h1><p class="muted">Ask to attend an external course, workshop or certification. Your HOD approves first, then HR.</p></div>
+  <a class="btn" href="<%= url('/requests/new') %>"><%- icon('plus', 16) %> New request</a></div>
+<% if (!approver) { %><div class="alert alert-info" role="note">Your department has no HOD set yet. You can save drafts; ask HR to set the HOD before you submit.</div><% } %>
+<% if (!rows.length) { %><div class="card empty"><%- brand_icon('courses', 110) %><h3>No requests yet</h3><p class="muted">Courses you ask for, and their approval status, are listed here.</p></div>
+<% } else { %><div class="card flush table-wrap"><table><thead><tr><th>Request</th><th>Provider</th><th>Dates</th><th>Status</th></tr></thead><tbody>
+<% rows.forEach(function (r) { %><tr><td><a href="<%= url('/requests/' + r.id) %>"><strong><%= r.title %></strong></a><div class="small muted">#<%= r.id %></div></td><td><%= r.provider %></td>
+  <td class="small"><%= fdate(r.start_date) %> to <%= fdate(r.end_date) %></td><td><%- include('/partials/status', { k: r.status, label: STATUS[r.status] }) %></td></tr><% }) %>
+</tbody></table></div><% } %>

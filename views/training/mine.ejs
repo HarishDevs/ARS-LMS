@@ -1,0 +1,7 @@
+<% head.title = 'My training'; %>
+<div class="row between page-head"><div><h1>My training</h1><p class="muted">Sessions HR has scheduled for you.</p></div><a class="btn btn-ghost" href="<%= url('/training/calendar') %>"><%- icon('clock', 16) %> Calendar</a></div>
+<% if (!rows.length) { %><div class="card empty"><%- brand_icon('courses', 110) %><h3>No training scheduled</h3><p class="muted">When HR nominates you, the dates and venue appear here.</p></div>
+<% } else { %><div class="card flush table-wrap"><table><thead><tr><th>Training</th><th>Next session</th><th>Trainer</th><th>Attendance</th><th>Result</th></tr></thead><tbody>
+<% rows.forEach(function (t) { %><tr><td><a href="<%= url('/training/' + t.id) %>"><strong><%= t.title %></strong></a><div class="small muted"><%= t.code %> · <%= MODES[t.mode] %></div></td>
+  <td class="small"><%- t.cancelled_at ? 'Cancelled' : t.next ? e(fdate(t.next.session_date) + ', ' + hm(t.next.start_time)) + '<br>' + e(t.next.venue || t.venue || '') : t.first ? 'All sessions held' : 'To be scheduled' %></td><td><%= t.trainer_name %></td><td><%= t.att.pct %>%</td>
+  <td><%- include('/partials/status', { k: t.cancelled_at ? 'cancelled' : t.completion_status, label: t.cancelled_at ? 'Cancelled' : t.completion_status === 'pending' ? 'Not confirmed' : t.completion_status === 'completed' ? 'Completed' : 'Incomplete' }) %></td></tr><% }) %></tbody></table></div><% } %>

@@ -1,0 +1,61 @@
+<% head.title = title; const base = '/admin/training/' + t.id; %>
+<p class="small"><a href="<%= url('/admin/training') %>">← HR training</a></p>
+<div class="row between page-head"><div><%- include('/partials/status', { k: state, label: STATE[state] }) %>
+  <p class="muted" style="margin-top:6px"><%= t.code %> · <%= MODES[t.mode] %> · <%= t.trainer_name %><%= t.venue ? ' · ' + t.venue : '' %> · needs <%= t.min_attendance_pct %>% attendance<%= Number(t.require_assessment) ? ' and a passed assessment' : '' %></p>
+  <% if (t.cancelled_at) { %><p class="muted">Cancelled: <%= t.cancel_reason %></p><% } %></div>
+  <div class="row"><a class="btn btn-ghost btn-sm" href="<%= url(base + '/edit') %>"><%- icon('edit', 16) %> Edit</a><a class="btn btn-ghost btn-sm" href="<%= url(base + '/export') %>"><%- icon('download', 16) %> Attendance CSV</a></div></div>
+
+<section class="section" id="sessions"><h2>Sessions</h2>
+  <div class="card flush table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Venue</th><th>Trainer</th><th>Marked</th><th></th></tr></thead><tbody>
+  <% sess.forEach(function (s) { const marked = people.filter(function (p) { return p.marks[s.id]; }).length; %><tr><td><%= fdate(s.session_date) %></td><td><%= hm(s.start_time) %> to <%= hm(s.end_time) %></td><td><%= s.venue || t.venue || '—' %></td><td><%= s.trainer_name || t.trainer_name %></td><td><%= marked %> of <%= people.length %></td>
+    <td><div class="row" style="flex-wrap:nowrap"><a class="btn btn-sm <%= s.session_date <= today ? '' : 'btn-ghost' %>" href="<%= url(base + '/attendance/' + s.id) %>">Attendance</a><% if (!marked) { %><form method="post" action="<%= url(base + '/sessions/' + s.id + '/delete') %>" data-confirm="Remove this session?"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Remove</button></form><% } %></div></td></tr>
+  <% }); if (!sess.length) { %><tr><td colspan="6" class="center muted" style="padding:20px">No sessions yet.</td></tr><% } %></tbody></table></div>
+  <% if (!t.cancelled_at) { %><form class="card inline-form" method="post" action="<%= url(base + '/sessions') %>"><%- csrf_field() %>
+    <div class="field"><label for="session_date">Date</label><input id="session_date" type="date" name="session_date" required></div>
+    <div class="field"><label for="start_time">Start</label><input id="start_time" type="time" name="start_time" class="time" required></div>
+    <div class="field"><label for="end_time">End</label><input id="end_time" type="time" name="end_time" class="time" required></div>
+    <div class="field"><label for="svenue">Venue (if different)</label><input id="svenue" name="venue" maxlength="190"></div>
+    <div class="field"><label for="strainer">Trainer (if different)</label><input id="strainer" name="trainer_name" maxlength="255"></div>
+    <div class="field"><label for="weeks">Repeat weekly (times)</label><input id="weeks" type="number" name="weeks" min="1" max="26" value="1"></div>
+    <button class="btn">Add session</button></form><% } %>
+</section>
+
+<section class="section" id="participants"><div class="row between"><h2 style="margin:0">Participants (<%= people.length %><%= t.capacity ? ' of ' + t.capacity : '' %>)</h2>
+  <% if (people.length && !t.cancelled_at) { %><form method="post" action="<%= url(base + '/complete-all') %>" data-confirm="Confirm completion for everyone who meets the rules?"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Confirm all who qualify</button></form><% } %></div>
+  <% if (!t.cancelled_at) { %><form class="card inline-form" method="get" action="<%= url(base + '/nominate') %>">
+    <div class="field"><label for="by">Nominate by</label><select id="by" name="by"><option value="people">Employee IDs or emails</option><option value="department">Department</option><option value="designation">Designation</option><option value="all">Whole organisation</option></select></div>
+    <div class="field grow"><label for="employee_ids">Employee IDs or emails</label><input id="employee_ids" name="employee_ids" placeholder="E1001, E1002"></div>
+    <div class="field"><label for="department_id">Department</label><select id="department_id" name="department_id"><option value="">—</option><% depts.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+    <div class="field"><label for="designation_id">Designation</label><select id="designation_id" name="designation_id"><option value="">—</option><% desigs.forEach(function (d) { %><option value="<%= d.id %>"><%= d.name %></option><% }) %></select></div>
+    <button class="btn">Preview nominations</button></form><% } %>
+  <% people.forEach(function (p) { %>
+  <details class="person"><summary><span class="who"><strong><%= p.name %></strong> <span class="small muted"><%= p.emp_no %><%= p.department ? ' · ' + p.department : '' %></span></span>
+      <span class="small">Attendance <%= p.att.pct %>% (<%= p.att.attended %>/<%= p.att.counted %>)</span><%- include('/partials/status', { k: p.completion_status, label: p.completion_status === 'pending' ? 'Not confirmed' : p.completion_status === 'completed' ? 'Completed' : 'Incomplete' }) %></summary>
+    <div class="person-body">
+      <% if (p.completion_status !== 'completed') { %>
+      <form method="post" action="<%= url(base + '/participants/' + p.id + '/complete') %>"><%- csrf_field() %>
+        <div class="grid-3">
+          <% if (Number(t.require_assessment)) { %><div class="field"><label for="ap<%= p.id %>">Assessment</label><select id="ap<%= p.id %>" name="assessment_passed"><option value="">Not recorded</option><option value="1"<%- Number(p.assessment_passed) === 1 ? ' selected' : '' %>>Passed</option><option value="0"<%- p.assessment_passed !== null && Number(p.assessment_passed) === 0 ? ' selected' : '' %>>Not passed</option></select></div><% } %>
+          <div class="field"><label for="as<%= p.id %>">Score (optional)</label><input id="as<%= p.id %>" type="number" min="0" max="100" step="0.1" name="assessment_score" value="<%= p.assessment_score ?? '' %>"></div>
+          <div class="field"><label for="oc<%= p.id %>">Training outcome</label><input id="oc<%= p.id %>" name="outcome" maxlength="500" value="<%= p.outcome || '' %>"></div>
+          <div class="field"><label for="tf<%= p.id %>">Trainer feedback</label><input id="tf<%= p.id %>" name="trainer_feedback" maxlength="1000" value="<%= p.trainer_feedback || '' %>"></div></div>
+        <% if (p.blockers.length) { %><p class="small muted">Cannot be completed yet: <%= p.blockers.join(', ') %>.</p><% } %>
+        <div class="row"><button class="btn btn-sm" name="status" value="completed">Confirm completion</button><button class="btn btn-ghost btn-sm" name="status" value="incomplete">Mark incomplete</button><button class="btn btn-ghost btn-sm" name="status" value="pending">Save notes</button></div></form>
+      <% } else { %>
+      <p class="small muted">Confirmed <%= fdate(p.completed_at) %><%= p.certificate_no ? ' · certificate ' + p.certificate_no : '' %><%= p.outcome ? ' · ' + p.outcome : '' %></p>
+      <div class="row">
+        <% if (p.certificate_no || p.certificate_path) { %><a class="btn btn-ghost btn-sm" href="<%= url('/training/' + t.id + '/certificate/' + p.id) %>"><%- icon('award', 16) %> Certificate</a><% } %>
+        <form class="row" method="post" enctype="multipart/form-data" action="<%= url(base + '/participants/' + p.id + '/certificate') %>"><%- csrf_field() %><input type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required aria-label="External certificate for <%= p.name %>"><button class="btn btn-ghost btn-sm">Attach external certificate</button></form>
+        <form method="post" action="<%= url(base + '/participants/' + p.id + '/complete') %>" data-confirm="Reopen this completion? Its certificate number is withdrawn."><%- csrf_field() %><button class="btn btn-ghost btn-sm" name="status" value="pending">Reopen</button></form></div>
+      <% } %>
+      <% if (p.employee_rating) { %><p class="small">Employee feedback: <%= p.employee_rating %>/5 <%= p.employee_feedback || '' %></p><% } %>
+      <% if (p.completion_status === 'pending' && !Object.keys(p.marks).length) { %><form method="post" action="<%= url(base + '/participants/' + p.id + '/remove') %>" data-confirm="Remove <%= p.name %> from this training?"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Remove from training</button></form><% } %>
+    </div></details>
+  <% }) %><% if (!people.length) { %><p class="muted">Nobody nominated yet.</p><% } %>
+</section>
+
+<section class="section"><h2>Materials and photographs</h2><div class="card">
+  <% files.forEach(function (f) { %><div class="list-row"><a href="<%= url('/training/' + t.id + '/files/' + f.id) %>"><%- icon('download', 16) %> <%= f.name %></a><span class="small muted"><%= f.kind === 'photo' ? 'Photograph' : 'Material' %></span></div><% }) %>
+  <form class="row" method="post" enctype="multipart/form-data" action="<%= url(base + '/files') %>"><%- csrf_field() %><input type="file" name="file" required aria-label="File to add" style="flex:1 1 220px;width:auto"><button class="btn btn-ghost">Add file</button></form></div></section>
+
+<% if (!t.cancelled_at) { %><section class="section"><h2>Cancel this training</h2><form class="card row" method="post" action="<%= url(base + '/cancel') %>" data-confirm="Cancel this training and tell the participants?"><%- csrf_field() %><input name="reason" required maxlength="500" placeholder="Reason" aria-label="Reason for cancelling" style="flex:1 1 260px;width:auto"><button class="btn btn-danger">Cancel training</button></form></section><% } %>

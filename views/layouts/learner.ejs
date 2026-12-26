@@ -9,11 +9,6 @@
 <header class="topbar">
   <div class="topbar-in">
     <a class="brand-link" href="<%= url('/') %>" aria-label="<%= app_name() %> home"><%- include('/partials/logo', { variant: 'light', cls: '', eager: true }) %></a>
-    <nav class="nav" aria-label="Main">
-      <a href="<%= url('/') %>"<%- nav_current('/', true) %>><%- icon('home') %> Dashboard</a>
-      <a href="<%= url('/courses') %>"<%- nav_current('/courses') + nav_current('/course') %>><%- icon('book') %> Courses</a>
-      <a href="<%= url('/certificates') %>"<%- nav_current('/certificates') %>><%- icon('award') %> Certificates</a>
-    </nav>
     <form class="search-form" action="<%= url('/courses') %>" method="get" role="search">
       <label class="sr-only" for="q">Search courses</label>
       <input id="q" type="search" name="q" placeholder="Search courses…" value="<%= (query && query.q) || '' %>">
@@ -22,12 +17,21 @@
       <button class="icon-btn" type="button" data-theme-toggle aria-label="Toggle dark mode"><%- icon('moon', 20) %></button>
       <a class="icon-btn" href="<%= url('/notifications') %>" aria-label="<%= unread ? (parseInt(unread, 10) > 99 ? '99+' : parseInt(unread, 10)) + ' unread notifications' : 'Notifications' %>"><%- icon('bell', 20) %><% if (unread) { %><span class="dot"><%= parseInt(unread, 10) > 99 ? '99+' : parseInt(unread, 10) %></span><% } %></a>
       <a class="icon-btn" href="<%= url('/account') %>" aria-label="My account"<%- nav_current('/account') %>><%- icon('user', 20) %></a>
-      <% if (can_any('courses.view_all', 'users.view', 'reports.view', 'settings.manage', 'audit.view')) { %>
+      <% if (can_any('courses.view_all', 'users.view', 'reports.view', 'settings.manage', 'audit.view', 'requests.review_hr', 'training.manage', 'learning.view_all')) { %>
         <a class="btn btn-ghost btn-sm" href="<%= url('/admin') %>"><%- icon('shield', 16) %> Admin</a>
       <% } %>
       <form method="post" action="<%= url('/logout') %>"><%- csrf_field() %><button class="icon-btn" aria-label="Sign out"><%- icon('logout', 20) %></button></form>
     </div>
   </div>
+  <nav class="nav" aria-label="Main">
+    <a href="<%= url('/') %>"<%- nav_current('/', true) %>><%- icon('home') %> Dashboard</a>
+    <a href="<%= url('/courses') %>"<%- nav_current('/courses') + nav_current('/course') %>><%- icon('book') %> Learning library</a>
+    <a href="<%= url('/learning') %>"<%- nav_current('/learning') %>><%- icon('chart') %> My learning</a>
+    <a href="<%= url('/requests') %>"<%- nav_current('/requests') %>><%- icon('edit') %> Course requests</a>
+    <a href="<%= url('/training') %>"<%- nav_current('/training') %>><%- icon('users') %> HR training</a>
+    <a href="<%= url('/certificates') %>"<%- nav_current('/certificates') %>><%- icon('award') %> Certificates</a>
+    <% if (typeof leads !== 'undefined' && leads) { %><a href="<%= url('/team') %>"<%- nav_current('/team') %>><%- icon('shield') %> My team</a><% } %>
+  </nav>
 </header>
 <main id="main" class="container">
   <%- include('/partials/flash') %>
@@ -36,9 +40,10 @@
 <%- include('/partials/footer') %>
 <nav class="tabbar" aria-label="Mobile">
   <a href="<%= url('/') %>"<%- nav_current('/', true) %>><%- icon('home', 22) %>Home</a>
-  <a href="<%= url('/courses') %>"<%- nav_current('/courses') + nav_current('/course') %>><%- icon('book', 22) %>Courses</a>
-  <a href="<%= url('/certificates') %>"<%- nav_current('/certificates') %>><%- icon('award', 22) %>Certificates</a>
-  <a href="<%= url('/account') %>"<%- nav_current('/account') %>><%- icon('user', 22) %>Account</a>
+  <a href="<%= url('/courses') %>"<%- nav_current('/courses') + nav_current('/course') %>><%- icon('book', 22) %>Library</a>
+  <a href="<%= url('/requests') %>"<%- nav_current('/requests') %>><%- icon('edit', 22) %>Requests</a>
+  <a href="<%= url('/training') %>"<%- nav_current('/training') %>><%- icon('users', 22) %>Training</a>
+  <a href="<%= url('/learning') %>"<%- nav_current('/learning') %>><%- icon('chart', 22) %>My learning</a>
 </nav>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="<%= asset('assets/js/app.js') %>" defer></script>

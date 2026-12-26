@@ -1,0 +1,6 @@
+<% head.title = title; %>
+<div class="row between page-head"><a class="btn btn-ghost" href="<%= url('/training/calendar') %>"><%- icon('clock', 16) %> Calendar</a><a class="btn" href="<%= url('/admin/training/new') %>"><%- icon('plus', 16) %> New training</a></div>
+<div class="card flush table-wrap"><table><thead><tr><th>Programme</th><th>Trainer</th><th>Mode</th><th>Dates</th><th>Participants</th><th>Status</th></tr></thead><tbody>
+<% rows.forEach(function (t) { %><tr><td><a href="<%= url('/admin/training/' + t.id) %>"><strong><%= t.title %></strong></a><div class="small muted"><%= t.code %></div></td><td><%= t.trainer_name %></td><td><%= MODES[t.mode] || t.mode %></td>
+  <td class="small"><%- t.first_date ? e(fdate(t.first_date)) + (t.last_date !== t.first_date ? ' to ' + e(fdate(t.last_date)) : '') : 'Not scheduled' %></td><td><%= t.people %></td><td><%- include('/partials/status', { k: t.state, label: STATE[t.state] }) %></td></tr>
+<% }); if (!rows.length) { %><tr><td colspan="6" class="center muted" style="padding:28px">No training programmes yet. Create one, add its sessions, then nominate people.</td></tr><% } %></tbody></table></div>

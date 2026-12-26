@@ -6,6 +6,9 @@ const Env = require('../core/env');
 const { todayStr } = require('../core/util');
 const Brand = require('../brand');
 const AccessPolicy = require('../services/accesspolicy');
+const Learning = require('../services/learning');
+const Requests = require('../services/requests');
+const { embedUrl } = require('../core/embed');
 const Assessments = require('../services/assessments');
 const Certificates = require('../services/certificates');
 const Media = require('../services/media');
@@ -71,7 +74,12 @@ module.exports = {
       hours: Math.round((secs / 3600) * 10) / 10,
       certificates: Number(await Db.val('SELECT COUNT(*) FROM certificates WHERE user_id = ? AND revoked_at IS NULL', [uid(req)])),
     };
+    const record = Learning.summary(await Learning.history(req.user));
+    const requests = await Db.all("SELECT id, title, status FROM course_requests WHERE user_id = ? AND status NOT IN ('completed','cancelled','hod_rejected','hr_rejected') ORDER BY updated_at DESC LIMIT 5", [uid(req)]);
+    const training = await Db.all(`SELECT t.id, t.title, MIN(s.session_date) AS next_date FROM training_participants p JOIN trainings t ON t.id = p.training_id AND t.cancelled_at IS NULL
+      JOIN training_sessions s ON s.training_id = t.id AND s.session_date >= ? WHERE p.user_id = ? GROUP BY t.id ORDER BY next_date LIMIT 5`, [today, uid(req)]);
     return res.view('learner/dashboard', {
+      record, requests, training, REQUEST_STATUS: Requests.STATUS,
       courses, mandatory, deadlines: deadlines.slice(0, 5), today, recent: recent.slice(0, 6), recommended: recommended.slice(0, 4),
       continue_items: await Progress.continueWatching(uid(req)), stats,
       history: await Db.all(`SELECT c.id, c.title, e.completed_at FROM enrollments e JOIN courses c ON c.id = e.course_id
@@ -140,13 +148,28 @@ module.exports = {
     const next = idx >= 0 && playlist[idx + 1] ? playlist[idx + 1] : null;
     const prev = idx > 0 ? playlist[idx - 1] : null;
     const resources = await Db.all("SELECT id, title, mime_type, size_bytes FROM lesson_resources WHERE lesson_id = ? AND kind = 'document'", [lessonId]);
-    return res.view('learner/lesson', { lesson, playlist, next, prev, resources });
+    const manual = !lesson.media_asset_id;
+    if (manual && lesson.status === 'published') await Progress.opened(uid(req), lesson);
+    const done = !!Number(await Db.val('SELECT completed FROM lesson_progress WHERE user_id = ? AND lesson_id = ?', [uid(req), lessonId]));
+    return res.view('learner/lesson', { lesson, playlist, next, prev, resources, manual, done, embed: embedUrl(lesson.video_url), minimum: Progress.minimumOpen(lesson) });
+  },
+
+  lessonComplete: async (req, res) => {
+    const lessonId = parseInt(req.params.id, 10) || 0;
+    const lesson = await Db.one("SELECT * FROM lessons WHERE id = ? AND status = 'published' AND media_asset_id IS NULL", [lessonId]);
+    if (!lesson) return res.notFound();
+    if (!(await AccessPolicy.checkCourse(req.user, Number(lesson.course_id), req.ip, lessonId)).allowed) return res.forbidden('You do not have access to this lesson.');
+    const r = await Progress.markComplete(uid(req), lesson);
+    res.flash(r.ok ? 'success' : 'error', r.ok ? 'Lesson marked as completed.' : `Spend a little longer on this lesson first (about ${r.wait} more seconds).`);
+    return res.go('/lesson/' + lessonId);
   },
 
   certificates: async (req, res) => {
+    // library certificates come from the certificates table; verified external and HR training ones from the learning record
+    const other = (await Learning.history(req.user)).filter((i) => i.certificate && i.source !== 'GENERAL_LIBRARY');
     const certs = await Db.all('SELECT ct.*, c.title FROM certificates ct JOIN courses c ON c.id = ct.course_id WHERE ct.user_id = ? ORDER BY ct.issued_at DESC', [uid(req)]);
     for (const c of certs) c.cert_status = Certificates.status(c);
-    return res.view('learner/certificates', { certs });
+    return res.view('learner/certificates', { certs, other, SOURCES: Learning.SOURCES });
   },
 
   certificatePdf: async (req, res) => {
@@ -247,7 +270,7 @@ module.exports = {
     const r = await Db.one('SELECT r.*, l.course_id, l.status AS lesson_status FROM lesson_resources r JOIN lessons l ON l.id = r.lesson_id WHERE r.id = ?', [parseInt(req.params.id, 10) || 0]);
     const acc = r ? await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false) : null;
     if (!r || !acc.allowed || (r.lesson_status !== 'published' && acc.reason !== 'staff_preview')) return res.forbidden();
-    const file = Media.resolve(r.storage_path);
+    const file = await Media.fetchFile(r.storage_path);
     if (!file) return res.notFound();
     const name = String(r.title).replace(/[^A-Za-z0-9._ -]/g, '_') + '.' + path.extname(file).replace(/^\./, '');
     return res.sendRange(file, r.mime_type, { 'Content-Disposition': `attachment; filename="${name}"`, 'X-Content-Type-Options': 'nosniff' });
@@ -260,7 +283,7 @@ module.exports = {
       ? await Db.one('SELECT thumbnail_path AS p, id AS course_id FROM courses WHERE id = ?', [id])
       : await Db.one('SELECT thumbnail_path AS p, course_id FROM lessons WHERE id = ?', [id]);
     if (!row || !row.p || !(await AccessPolicy.checkCourse(req.user, Number(row.course_id), null, null, false)).entitled) return res.notFound();
-    const file = Media.resolve(row.p);
+    const file = await Media.fetchFile(row.p);
     if (!file) return res.notFound();
     return res.sendRange(file, sniffImage(file), { 'Cache-Control': 'private, max-age=3600' });
   },

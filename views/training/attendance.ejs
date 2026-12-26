@@ -1,0 +1,13 @@
+<% head.title = title; %>
+<p class="small"><a href="<%= url('/admin/training/' + t.id) %>">← <%= t.title %></a></p>
+<h2><%= fdate(s.session_date) %>, <%= hm(s.start_time) %> to <%= hm(s.end_time) %></h2>
+<% if (!open) { %><div class="alert alert-info" role="note"><%= t.cancelled_at ? 'This training is cancelled.' : 'Attendance can be recorded on or after the session date.' %></div><% } %>
+<form method="post" action="<%= url('/admin/training/' + t.id + '/attendance/' + s.id) %>"><%- csrf_field() %>
+<div class="card flush table-wrap"><table><thead><tr><th>Employee</th><th>Attendance</th><th>Remarks</th></tr></thead><tbody>
+<% people.forEach(function (p) { const locked = !open || Number(p.user_id) === me_id || p.completion_status === 'completed'; %><tr><td><strong><%= p.name %></strong><div class="small muted"><%= p.emp_no %><%= Number(p.user_id) === me_id ? ' · you cannot mark yourself' : p.completion_status === 'completed' ? ' · completion confirmed' : '' %></div></td>
+  <td><fieldset class="marks"<%- locked ? ' disabled' : '' %>><legend class="sr-only">Attendance for <%= p.name %></legend><% MARKS.forEach(function (m) { %><label><input type="radio" name="s<%= p.user_id %>" value="<%= m %>"<%- p.marks[s.id] === m ? ' checked' : '' %>> <span><%= m.charAt(0).toUpperCase() + m.slice(1) %></span></label><% }) %></fieldset></td>
+  <td><input name="r<%= p.user_id %>" maxlength="255" value="<%= p.remarks[s.id] || '' %>" aria-label="Remarks for <%= p.name %>"<%- locked ? ' disabled' : '' %>></td></tr><% }) %>
+<% if (!people.length) { %><tr><td colspan="3" class="center muted" style="padding:20px">Nominate participants first.</td></tr><% } %></tbody></table></div>
+<% if (open && people.length) { %><div class="row" style="margin-top:14px"><button class="btn">Save attendance</button><button class="btn btn-ghost" name="bulk" value="present">Mark everyone without a choice present</button></div><% } %></form>
+<% if (history.length) { %><section class="section"><h2>Changes</h2><div class="card flush table-wrap"><table><thead><tr><th>When</th><th>Employee</th><th>From</th><th>To</th><th>By</th><th>Remarks</th></tr></thead><tbody>
+<% history.forEach(function (h) { %><tr><td class="small"><%= fdatetime(h.created_at) %></td><td><%= h.name %></td><td><%= h.old_status || 'not marked' %></td><td><%= h.new_status %></td><td><%= h.by_name || '' %></td><td class="small"><%= h.remarks || '' %></td></tr><% }) %></tbody></table></div></section><% } %>

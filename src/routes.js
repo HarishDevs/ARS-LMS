@@ -7,6 +7,9 @@ const S = require('./controllers/stream');
 const P = require('./controllers/api');
 const D = require('./controllers/admin/admin');
 const C = require('./controllers/admin/course');
+const Q = require('./controllers/requests');
+const T = require('./controllers/training');
+const G = require('./controllers/learning');
 
 /** All routes. POST routes are CSRF-protected by the router. Middleware: guest, auth, perm:x, anyperm:x,y, upload:field. */
 function build() {
@@ -49,6 +52,7 @@ function build() {
   r.get('/lesson/{id}', L.lesson, auth);
   r.get('/resource/{id}', L.resource, auth);
   r.get('/thumb/{kind}/{id}', L.thumb, auth);
+  r.post('/lesson/{id}/complete', L.lessonComplete, auth);
   r.get('/certificates', L.certificates, auth);
   r.get('/certificate/{uid}.pdf', L.certificatePdf, auth);
   r.get('/notifications', L.notifications, auth);
@@ -58,6 +62,53 @@ function build() {
   r.get('/attempt/{id}', L.attempt, auth);
   r.post('/attempt/{id}/submit', L.attemptSubmit, auth);
   r.get('/attempt/{id}/result', L.attemptResult, auth);
+
+  // --- course requests (who may act on one is decided per request in services/requests)
+  r.get('/requests', Q.list, auth);
+  r.get('/requests/new', Q.form, auth);
+  r.post('/requests', Q.save, [...auth, 'upload:file']);
+  r.get('/requests/{id}', Q.show, auth);
+  r.get('/requests/{id}/edit', Q.form, auth);
+  r.post('/requests/{id}', Q.save, [...auth, 'upload:file']);
+  r.post('/requests/{id}/action', Q.action, auth);
+  r.post('/requests/{id}/proof', Q.proof, [...auth, 'upload:file']);
+  r.post('/requests/{id}/documents', Q.document, [...auth, 'upload:file']);
+  r.get('/requests/{id}/files/{fid}', Q.download, auth);
+  r.get('/team', Q.team, auth);
+  r.get('/admin/requests', Q.queue, p('requests.review_hr'));
+
+  // --- HR training
+  r.get('/training', T.mine, auth);
+  r.get('/training/calendar', T.calendar, auth);
+  r.get('/training/{id}', T.show, auth);
+  r.post('/training/{id}/feedback', T.feedback, auth);
+  r.get('/training/{id}/files/{fid}', T.file, auth);
+  r.get('/training/{id}/certificate/{pid}', T.certificate, auth);
+  const hr = p('training.manage');
+  r.get('/admin/training', T.index, hr);
+  r.get('/admin/training/new', T.form, hr);
+  r.post('/admin/training', T.save, hr);
+  r.get('/admin/training/{id}', T.manage, hr);
+  r.get('/admin/training/{id}/edit', T.form, hr);
+  r.post('/admin/training/{id}/edit', T.save, hr);
+  r.post('/admin/training/{id}/sessions', T.sessionAdd, hr);
+  r.post('/admin/training/{id}/sessions/{sid}/delete', T.sessionDelete, hr);
+  r.get('/admin/training/{id}/nominate', T.preview, hr);
+  r.post('/admin/training/{id}/nominate', T.nominate, hr);
+  r.post('/admin/training/{id}/participants/{pid}/remove', T.removeParticipant, hr);
+  r.post('/admin/training/{id}/participants/{pid}/complete', T.complete, hr);
+  r.post('/admin/training/{id}/participants/{pid}/certificate', T.certificateUpload, [...hr, 'upload:file']);
+  r.post('/admin/training/{id}/complete-all', T.completeAll, hr);
+  r.get('/admin/training/{id}/attendance/{sid}', T.attendanceForm, hr);
+  r.post('/admin/training/{id}/attendance/{sid}', T.attendanceSave, hr);
+  r.post('/admin/training/{id}/files', T.fileAdd, [...hr, 'upload:file']);
+  r.post('/admin/training/{id}/cancel', T.cancel, hr);
+  r.get('/admin/training/{id}/export', T.exportCsv, hr);
+
+  // --- consolidated learning record
+  r.get('/learning', G.mine, auth);
+  r.get('/people/{id}', G.person, auth);
+  r.get('/admin/learning', G.overview, p('learning.view_all'));
 
   // --- protected streaming (token-authenticated per request; no session cookie required for key/segments)
   r.get('/stream/{token}/index.m3u8', S.playlist);
@@ -94,6 +145,7 @@ function build() {
 
   r.get('/admin/org', D.org, p('org.manage'));
   r.post('/admin/org/{type}', D.orgSave, p('org.manage'));
+  r.post('/admin/org/departments/{id}/head', D.departmentHead, p('org.manage'));
   r.post('/admin/org/{type}/{id}/delete', D.orgDelete, p('org.manage'));
   r.get('/admin/groups/{id}', D.group, p('org.manage'));
   r.post('/admin/groups/{id}/members', D.groupMembers, p('org.manage'));
@@ -133,6 +185,7 @@ function build() {
   r.post('/admin/courses/{id}/modules', C.moduleSave, p('courses.edit'));
   r.post('/admin/courses/{id}/modules/{mid}/delete', C.moduleDelete, p('courses.edit'));
   r.post('/admin/courses/{id}/move/{type}/{item}/{dir}', C.move, p('courses.edit'));
+  r.post('/admin/courses/{id}/reorder', C.reorder, p('courses.edit'));
   r.post('/admin/courses/{id}/lessons', C.lessonNew, p('courses.edit'));
   r.get('/admin/lessons/{id}', C.lessonForm, p('courses.edit'));
   r.post('/admin/lessons/{id}', C.lessonSave, p('courses.edit'));

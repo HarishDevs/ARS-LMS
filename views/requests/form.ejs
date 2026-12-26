@@ -1,0 +1,31 @@
+<% head.title = r.id ? 'Edit request' : 'New course request';
+const v = function (k) { return r[k] === null || r[k] === undefined ? '' : String(r[k]); };
+const err = function (k) { return errors[k] ? '<div class="field-error">' + e(errors[k]) + '</div>' : ''; };
+const input = function (k, label, type, extra) { return '<div class="field"><label for="' + k + '">' + e(label) + '</label><input id="' + k + '" name="' + k + '" type="' + type + '" value="' + e(type === 'date' ? v(k).slice(0, 10) : v(k)) + '" ' + (extra || '') + '>' + err(k) + '</div>'; };
+const area = function (k, label, req) { return '<div class="field"><label for="' + k + '">' + e(label) + '</label><textarea id="' + k + '" name="' + k + '" maxlength="5000"' + (req ? ' required' : '') + '>' + e(v(k)) + '</textarea>' + err(k) + '</div>'; };
+%>
+<p class="small"><a href="<%= url('/requests') %>">← Course requests</a></p>
+<h1><%= head.title %></h1>
+<form class="card form-wide" method="post" enctype="multipart/form-data" action="<%= url(r.id ? '/requests/' + r.id : '/requests') %>"><%- csrf_field() %>
+  <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert">Not saved. <%= Object.values(errors).join(' ') %></div><% } %>
+  <fieldset><legend>The course</legend>
+    <%- input('title', 'Course title', 'text', 'required maxlength="255"') %>
+    <div class="grid-2"><%- input('provider', 'Training provider', 'text', 'required maxlength="190"') %>
+      <div class="field"><label for="category_id">Category</label><select id="category_id" name="category_id"><option value="">—</option><% cats.forEach(function (c) { %><option value="<%= c.id %>"<%- Number(r.category_id) === Number(c.id) ? ' selected' : '' %>><%= c.name %></option><% }) %></select><%- err('category_id') %></div>
+      <div class="field"><label for="training_type">Training type</label><select id="training_type" name="training_type" required><% Object.keys(types).forEach(function (k) { %><option value="<%= k %>"<%- r.training_type === k ? ' selected' : '' %>><%= types[k] %></option><% }) %></select><%- err('training_type') %></div>
+      <div class="field"><label for="mode">Mode</label><select id="mode" name="mode"><% Object.keys(modes).forEach(function (k) { %><option value="<%= k %>"<%- r.mode === k ? ' selected' : '' %>><%= modes[k] %></option><% }) %></select><%- err('mode') %></div></div>
+    <%- area('description', 'Description') %>
+    <%- area('objectives', 'Learning objectives') %>
+    <%- input('website', 'Course website (optional)', 'url', 'maxlength="500" placeholder="https://"') %>
+  </fieldset>
+  <fieldset><legend>Dates and cost</legend>
+    <div class="grid-3"><%- input('start_date', 'Proposed start', 'date', 'required') %><%- input('end_date', 'Proposed end', 'date', 'required') %><%- input('duration_hours', 'Duration (hours)', 'number', 'required min="1" step="0.5"') %></div>
+    <div class="grid-3"><%- input('fee', 'Estimated course fee', 'number', 'min="0" step="0.01"') %><%- input('currency', 'Currency', 'text', 'required maxlength="3" pattern="[A-Z]{3}"') %></div>
+  </fieldset>
+  <fieldset><legend>Why</legend>
+    <%- area('reason', 'Reason for requesting this training', true) %>
+    <%- area('benefit', 'Expected benefit to the organisation') %>
+    <div class="field"><label for="file">Supporting document (optional)</label><input id="file" type="file" name="file"><div class="hint">Brochure or quotation: PDF, Office file or image. More can be added after saving.</div><%- err('file') %></div>
+  </fieldset>
+  <div class="row"><button class="btn" name="then" value="submit">Submit for approval</button><button class="btn btn-ghost" name="then" value="draft">Save draft</button></div>
+</form>

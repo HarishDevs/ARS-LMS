@@ -1,11 +1,16 @@
 <% head.title = 'My certificates'; %>
 <h1>My certificates</h1>
-<% if (!certs.length) { %>
+<% if (!certs.length && !other.length) { %>
   <div class="card empty"><%- brand_icon('certificates', 140) %><h3>No certificates yet</h3><p class="muted">Complete a course (and pass its assessment) to earn your certificate.</p></div>
-<% } else { %>
+<% } else if (certs.length) { %>
 <div class="card flush table-wrap"><table><thead><tr><th>Course</th><th>Issued</th><th>Valid until</th><th>Status</th><th>ID</th><th></th></tr></thead><tbody>
 <% certs.forEach(function (c) { const st = c.cert_status; %>
   <tr><td><%= c.title %></td><td><%= fdate(c.issued_at) %></td><td><%= fdate(c.expires_at) %></td><td><%- status_badge(st) %></td><td class="small muted"><%= c.certificate_uid %></td>
   <td><% if (st !== 'revoked') { %><a class="btn btn-ghost btn-sm" href="<%= url('/certificate/' + c.certificate_uid + '.pdf') %>" target="_blank" rel="noopener"><%- icon('download', 16) %> PDF</a><% } %></td></tr>
 <% }) %></tbody></table></div>
+<% } %>
+<% if (other.length) { %>
+<section class="section"><h2>Course requests and HR training</h2><div class="card flush table-wrap"><table><thead><tr><th>Course</th><th>Source</th><th>Completed</th><th></th></tr></thead><tbody>
+<% other.forEach(function (i) { %><tr><td><%= i.title %></td><td><%= SOURCES[i.source] %></td><td><%= fdate(i.completed_at) %></td><td><a class="btn btn-ghost btn-sm" href="<%= url(i.certificate) %>"><%- icon('download', 16) %> Certificate</a></td></tr><% }) %>
+</tbody></table></div></section>
 <% } %>

@@ -1,0 +1,1 @@
+<% const tone = /(completed|^approved|present)/.test(k) ? 'success' : /(reject|absent|overdue|cancel|incomplete)/.test(k) ? 'danger' : /(return|late|attendance_pending|awaiting)/.test(k) ? 'warn' : /(draft|closed|not marked|excused)/.test(k) ? 'muted' : 'info'; %><%- badge(label, tone) %>

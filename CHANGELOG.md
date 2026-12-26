@@ -3,6 +3,17 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 3.0.0 - 2026-12-26
+
+Three learning channels with one record per employee. See `docs/LEARNING_AND_DEVELOPMENT.md`.
+
+- Course requests: employee, then HOD (department head), then HR; certificate upload and HR verification; full history.
+- HR training: programmes, sessions, nominations, session attendance with an audit trail, completion confirmed by HR, certificates, feedback, calendar.
+- Learning library: objectives, YouTube/Vimeo links, text lessons, images, drag-and-drop lesson order.
+- My learning, My team (HOD), L&D overview (HR) and four new reports.
+- New HR role. Uploaded documents and certificates are now also kept in the database, so publishing no longer loses them. Uploaded videos are still lost on publish.
+- Database migration `005_learning_channels` (additive).
+
 ## 2.2.0
 
 - Fixed: wrong answer key with a blank option; tests failing after a question was deleted; CSV import erasing department and mobile; completion after access was removed; blocks lifted by deleting a group.

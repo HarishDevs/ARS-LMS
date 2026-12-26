@@ -8,12 +8,17 @@
   <img src="<%= brand.url('HERO') %>" width="800" height="600" alt="" fetchpriority="high" decoding="async">
 </div>
 
-<div class="stats">
-  <div class="stat"><b><%= parseInt(stats.assigned, 10) %></b><span class="muted">Courses assigned</span></div>
-  <div class="stat"><b><%= parseInt(stats.in_progress, 10) %></b><span class="muted">In progress</span></div>
-  <div class="stat"><b><%= parseInt(stats.completed, 10) %></b><span class="muted">Completed</span></div>
-  <div class="stat"><b><%= stats.hours %></b><span class="muted">Learning hours</span></div>
-  <div class="stat"><b><%= parseInt(stats.certificates, 10) %></b><span class="muted">Certificates</span></div>
+<div class="stats stats-four">
+  <% [['Courses assigned', stats.assigned], ['In progress', record.in_progress], ['Completed', record.completed], ['Pending', record.pending], ['Overdue', record.overdue], ['Learning hours', record.hours], ['Certificates', record.certificates], ['Sessions attended', record.sessions_attended]].forEach(function (k) { %><div class="stat"><b><%= k[1] %></b><span class="muted"><%= k[0] %></span></div><% }) %>
+</div>
+
+<div class="grid-2 section">
+  <div class="card"><div class="row between"><h2 style="margin:0">My course requests</h2><a class="small" href="<%= url('/requests') %>">All requests</a></div>
+    <% requests.forEach(function (r) { %><div class="list-row"><a href="<%= url('/requests/' + r.id) %>"><%= r.title %></a><%- include('/partials/status', { k: r.status, label: REQUEST_STATUS[r.status] }) %></div><% }) %>
+    <% if (!requests.length) { %><p class="muted">No open requests. <a href="<%= url('/requests/new') %>">Ask for a course</a></p><% } %></div>
+  <div class="card"><div class="row between"><h2 style="margin:0">Upcoming HR training</h2><a class="small" href="<%= url('/training/calendar') %>">Calendar</a></div>
+    <% training.forEach(function (t) { %><div class="list-row"><a href="<%= url('/training/' + t.id) %>"><%= t.title %></a><span class="small muted"><%= fdate(t.next_date) %></span></div><% }) %>
+    <% if (!training.length) { %><p class="muted">Nothing scheduled.</p><% } %></div>
 </div>
 
 <% if (continue_items.length) { %>
@@ -65,6 +70,7 @@
 <section class="section" aria-labelledby="h-quick"><h2 id="h-quick">Quick links</h2>
   <div class="tiles">
     <a class="tile" href="<%= url('/courses') %>"><%- brand_icon('courses', 44) %>My courses</a>
+    <% if (leads) { %><a class="tile" href="<%= url('/team') %>"><%- brand_icon('courses', 44) %>My team</a><% } %>
     <a class="tile" href="<%= url('/certificates') %>"><%- brand_icon('certificates', 44) %>My certificates</a>
     <a class="tile" href="<%= url('/notifications') %>"><%- brand_icon('notifications', 44) %>Notifications</a>
   </div></section>

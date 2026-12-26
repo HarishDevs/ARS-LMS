@@ -1,0 +1,7 @@
+<% head.title = title; %>
+<div class="tabs" role="group" aria-label="Filter requests"><% [['hr_pending', 'Pending HR'], ['verify_pending', 'To verify'], ['hod_pending', 'With HOD'], ['approved', 'Approved'], ['completed', 'Completed'], ['all', 'All']].forEach(function (t) { %>
+  <a class="btn btn-sm <%= tab === t[0] ? '' : 'btn-ghost' %>" href="<%= url('/admin/requests?status=' + t[0]) %>"<%- tab === t[0] ? ' aria-current="page"' : '' %>><%= t[1] %><%= counts[t[0]] ? ' (' + counts[t[0]] + ')' : '' %></a><% }) %></div>
+<div class="card flush table-wrap"><table><thead><tr><th>Request</th><th>Employee</th><th>Fee</th><th>Dates</th><th>Status</th><th></th></tr></thead><tbody>
+<% rows.forEach(function (r) { %><tr><td><strong><%= r.title %></strong><div class="small muted">#<%= r.id %> · <%= r.provider %></div></td><td><%= r.employee %><div class="small muted"><%= r.department || '' %></div></td>
+  <td><%= r.currency %> <%= Number(r.fee).toLocaleString('en-IN') %></td><td class="small"><%= fdate(r.start_date) %> to <%= fdate(r.end_date) %></td><td><%- include('/partials/status', { k: r.status, label: STATUS[r.status] }) %></td><td><a class="btn btn-ghost btn-sm" href="<%= url('/requests/' + r.id) %>">Open</a></td></tr>
+<% }); if (!rows.length) { %><tr><td colspan="6" class="center muted" style="padding:28px">Nothing in this list.</td></tr><% } %></tbody></table></div>

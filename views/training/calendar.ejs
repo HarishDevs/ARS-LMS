@@ -1,0 +1,13 @@
+<% const label = new Date(month + '-01T00:00:00Z').toLocaleDateString('en-GB', { month: 'long', year: 'numeric', timeZone: 'UTC' }); head.title = 'Training calendar';
+const byDay = {}; rows.forEach(function (r) { (byDay[Number(r.session_date.slice(8, 10))] ||= []).push(r); });
+const link = function (r) { return url(all ? '/admin/training/' + r.tid : '/training/' + r.tid); };
+%>
+<div class="row between page-head"><h1><%= label %></h1><div class="row"><a class="btn btn-ghost btn-sm" href="<%= url('/training/calendar?month=' + prev) %>">‹ Previous</a><a class="btn btn-ghost btn-sm" href="<%= url('/training/calendar?month=' + next) %>">Next ›</a></div></div>
+<div class="calendar" aria-hidden="true">
+  <% ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].forEach(function (d) { %><div class="dow"><%= d %></div><% }) %>
+  <% for (let i = 0; i < first; i++) { %><div class="day blank"></div><% } %>
+  <% for (let d = 1; d <= days; d++) { const iso = month + '-' + String(d).padStart(2, '0'); %><div class="day<%= iso === today ? ' today' : '' %>"><span><%= d %></span><% (byDay[d] || []).forEach(function (r) { %><a tabindex="-1" class="ev<%= r.cancelled_at ? ' off' : '' %>" href="<%= link(r) %>"><%= hm(r.start_time) %> <%= r.title %></a><% }) %></div><% } %>
+</div>
+<h2 class="section">Sessions this month</h2>
+<% if (!rows.length) { %><p class="muted">No sessions in <%= label %>.</p><% } else { %><div class="card flush table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Training</th><th>Venue</th></tr></thead><tbody>
+<% rows.forEach(function (r) { %><tr><td><%= fdate(r.session_date) %></td><td><%= hm(r.start_time) %> to <%= hm(r.end_time) %></td><td><a href="<%= link(r) %>"><%= r.title %></a><%= r.cancelled_at ? ' (cancelled)' : '' %></td><td><%= r.place || '—' %></td></tr><% }) %></tbody></table></div><% } %>

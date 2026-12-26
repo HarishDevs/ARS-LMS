@@ -1,0 +1,17 @@
+<% head.title = t.title; %>
+<p class="small"><a href="<%= url('/training') %>">← My training</a></p>
+<div class="page-head"><h1><%= t.title %></h1><p class="muted"><%= t.code %> · <%= MODES[t.mode] %> · <%= t.trainer_name %><%= t.trainer_org ? ', ' + t.trainer_org : '' %></p></div>
+<% if (t.cancelled_at) { %><div class="alert alert-error" role="alert">Cancelled: <%= t.cancel_reason %></div><% } %>
+<div class="split"><div class="stack">
+  <div class="card flush table-wrap"><table><thead><tr><th>Date</th><th>Time</th><th>Venue</th><th>My attendance</th></tr></thead><tbody>
+  <% sess.forEach(function (s) { const m = me.marks[s.id] || 'not marked'; %><tr><td><%= fdate(s.session_date) %></td><td><%= hm(s.start_time) %> to <%= hm(s.end_time) %></td><td><%= s.venue || t.venue || '—' %></td><td><%- include('/partials/status', { k: m, label: m.charAt(0).toUpperCase() + m.slice(1) }) %></td></tr><% }) %>
+  <% if (!sess.length) { %><tr><td colspan="4" class="center muted" style="padding:20px">The schedule will follow.</td></tr><% } %></tbody></table></div>
+  <% if (t.description || t.objectives || t.instructions) { %><div class="card"><% if (t.description) { %><p><%- nl2br(t.description) %></p><% } %><% if (t.objectives) { %><h3>Objectives</h3><p><%- nl2br(t.objectives) %></p><% } %><% if (t.instructions) { %><h3>Instructions</h3><p><%- nl2br(t.instructions) %></p><% } %></div><% } %>
+  <% if (files.length) { %><div class="card"><h2>Materials</h2><% files.forEach(function (f) { %><div class="list-row"><a href="<%= url('/training/' + t.id + '/files/' + f.id) %>"><%- icon('download', 16) %> <%= f.name %></a></div><% }) %></div><% } %>
+  <% if (me.att.attended) { %><form class="card" method="post" action="<%= url('/training/' + t.id + '/feedback') %>"><%- csrf_field() %><h2>Your feedback</h2>
+    <div class="field"><label for="rating">Rating</label><select id="rating" name="rating"><% [5, 4, 3, 2, 1].forEach(function (n) { %><option value="<%= n %>"<%- Number(me.employee_rating) === n ? ' selected' : '' %>><%= n %> of 5</option><% }) %></select></div>
+    <div class="field"><label for="comment">Comment</label><textarea id="comment" name="comment" maxlength="1000"><%= me.employee_feedback || '' %></textarea></div><button class="btn">Send feedback</button></form><% } %>
+</div>
+<aside class="card"><h2>My record</h2><dl class="facts"><dt>Attendance</dt><dd><%= me.att.pct %>% (needs <%= t.min_attendance_pct %>%)</dd><dt>Completion</dt><dd><%= me.completion_status === 'pending' ? 'Waiting for HR confirmation' : me.completion_status === 'completed' ? 'Completed ' + fdate(me.completed_at) : 'Incomplete' %></dd>
+  <% if (me.outcome) { %><dt>Outcome</dt><dd><%= me.outcome %></dd><% } %><% if (me.trainer_feedback) { %><dt>Trainer feedback</dt><dd><%= me.trainer_feedback %></dd><% } %></dl>
+  <% if (me.completion_status === 'completed' && (me.certificate_no || me.certificate_path)) { %><a class="btn" href="<%= url('/training/' + t.id + '/certificate/' + me.id) %>"><%- icon('award', 16) %> Certificate</a><% } %></aside></div>

@@ -11,6 +11,7 @@ const CsvImport = require('../../services/csvimport');
 const Notifier = require('../../services/notifier');
 const Permissions = require('../../services/permissions');
 const Reports = require('../../services/reports');
+const Metrics = require('../../services/metrics');
 const Settings = require('../../services/settings');
 
 const uid = (req) => Number(req.user.id);
@@ -73,7 +74,7 @@ const SETTING_GROUPS = {
   Operations: { 'audit.retention_days': 'Audit retention (days)', 'backup.enabled': 'Backups enabled (1 = on)', 'maintenance.enabled': 'Maintenance mode (1 = on)', 'maintenance.message': 'Maintenance message' },
 };
 
-const REPORTS = { employees: 'Employee progress', departments: 'Department completion', courses: 'Course enrollment', lessons: 'Lesson watch time', pending: 'Mandatory pending / overdue', assessments: 'Assessment scores', trainers: 'Trainer performance' };
+const REPORTS = { employees: 'Employee progress', departments: 'Department completion', courses: 'Course enrollment', lessons: 'Lesson watch time', pending: 'Mandatory pending / overdue', assessments: 'Assessment scores', trainers: 'Trainer performance', learning: 'All learning by employee', requests: 'Course requests', training: 'HR training', attendance: 'Attendance' };
 async function reportRows(name, dept = null) {
   switch (name) {
     case 'employees': return Reports.employeeProgress(dept);
@@ -83,6 +84,7 @@ async function reportRows(name, dept = null) {
     case 'pending': return Reports.pendingMandatory(dept);
     case 'assessments': return Reports.assessmentScores();
     case 'trainers': return Reports.trainerPerformance();
+    case 'learning': case 'requests': case 'training': case 'attendance': return Metrics.report(name, dept);
     default: return null;
   }
 }
@@ -291,10 +293,10 @@ A.importTemplate = async (req, res) => res.status(200)
 A.org = async (req, res) => {
   const tab = ['departments', 'designations', 'groups'].includes(req.str('tab')) ? req.str('tab') : 'departments';
   let rows;
-  if (tab === 'departments') rows = await Db.all('SELECT d.id, d.name, d.code, p.name AS parent, (SELECT COUNT(*) FROM users u WHERE u.department_id = d.id) AS members FROM departments d LEFT JOIN departments p ON p.id = d.parent_id ORDER BY d.name');
+  if (tab === 'departments') rows = await Db.all('SELECT d.id, d.name, d.code, d.head_user_id, p.name AS parent, (SELECT COUNT(*) FROM users u WHERE u.department_id = d.id) AS members FROM departments d LEFT JOIN departments p ON p.id = d.parent_id ORDER BY d.name');
   else if (tab === 'designations') rows = await Db.all('SELECT g.id, g.name, g.level_no, (SELECT COUNT(*) FROM users u WHERE u.designation_id = g.id) AS members FROM designations g ORDER BY g.level_no, g.name');
   else rows = await Db.all('SELECT g.id, g.name, g.description, (SELECT COUNT(*) FROM user_group_members m WHERE m.group_id = g.id) AS members FROM user_groups g ORDER BY g.name');
-  return res.admin('admin/org', { title: 'Departments & Groups', tab, rows, depts: await Db.all('SELECT id, name FROM departments ORDER BY name') });
+  return res.admin('admin/org', { title: 'Departments & Groups', tab, rows, people: tab === 'departments' ? await Db.all("SELECT id, name, employee_id FROM users WHERE status = 'active' AND organization_id = ? ORDER BY name", [orgId(req)]) : [], depts: await Db.all('SELECT id, name FROM departments ORDER BY name') });
 };
 
 A.orgSave = async (req, res) => {
@@ -333,6 +335,18 @@ A.orgDelete = async (req, res) => {
     res.flash('success', 'Deleted.');
   }
   return res.go(`/admin/org?tab=${tab}`);
+};
+
+A.departmentHead = async (req, res) => {
+  const id = parseInt(req.params.id, 10) || 0;
+  const head = req.int('head_user_id') || null;
+  if (head && !(await Db.val("SELECT id FROM users WHERE id = ? AND organization_id = ? AND status = 'active'", [head, orgId(req)]))) {
+    res.flash('error', 'That person is not an active employee.');
+  } else if (await Db.exec('UPDATE departments SET head_user_id = ? WHERE id = ? AND organization_id = ?', [head, id, orgId(req)])) {
+    await audit(req, 'org.department_head', 'departments', id, { head });
+    res.flash('success', head ? 'HOD saved. Pending course requests now go to them.' : 'HOD removed.');
+  }
+  return res.go('/admin/org?tab=departments');
 };
 
 A.group = async (req, res) => {

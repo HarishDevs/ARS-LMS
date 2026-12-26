@@ -10,6 +10,7 @@ const Assignments = require('../../services/assignments');
 const Media = require('../../services/media');
 const Permissions = require('../../services/permissions');
 const Settings = require('../../services/settings');
+const { embedUrl } = require('../../core/embed');
 
 const uid = (req) => Number(req.user.id);
 const orgId = (req) => Number(req.user.organization_id || 1);
@@ -87,7 +88,7 @@ module.exports = {
     const existing = id ? await course(req, id) : null;
     if (id && !existing) return res.forbidden();
     const body = req.body || {};
-    const [d, err] = Validator.check(body, { code: 'required|max:40|regex:^[A-Za-z0-9._-]+$', title: 'required|max:255', description: 'max:5000', category_id: 'int', trainer_id: 'int',
+    const [d, err] = Validator.check(body, { code: 'required|max:40|regex:^[A-Za-z0-9._-]+$', title: 'required|max:255', description: 'max:5000', objectives: 'max:5000', category_id: 'int', trainer_id: 'int',
       difficulty: 'required|in:beginner,intermediate,advanced', duration_minutes: 'int|min:0|max:100000', expires_at: 'date', certificate_validity_days: 'int|min:1|max:36500' });
     if (!Object.keys(err).length && await Db.val('SELECT id FROM courses WHERE organization_id = ? AND code = ? AND id <> ?', [orgId(req), d.code, id])) err.code = 'Course code already exists.';
     const pre = [...new Set(toArr(body.prereq).map(intval).filter((p) => p !== 0 && p !== id))];
@@ -107,7 +108,7 @@ module.exports = {
     }
     const title = id ? 'Edit course' : 'New course';
     if (Object.keys(err).length) return res.admin('admin/course_form', { title, c: { ...(existing || {}), ...body }, errors: err, ...(await formData(existing)) }, 422);
-    const data = { code: d.code, title: d.title, description: d.description, category_id: d.category_id || null, trainer_id: d.trainer_id || null,
+    const data = { code: d.code, title: d.title, description: d.description, objectives: d.objectives || null, category_id: d.category_id || null, trainer_id: d.trainer_id || null,
       difficulty: d.difficulty, duration_minutes: d.duration_minutes || 0, expires_at: d.expires_at, certificate_validity_days: d.certificate_validity_days || null };
     if (req.file) {
       const r = await Media.storeFile(req.file, Media.IMAGE_MIMES, 'thumbs', 5);
@@ -152,7 +153,7 @@ module.exports = {
     const c = await course(req, id);
     if (!c) return res.forbidden();
     const snap = { course: c, modules: await Db.all('SELECT * FROM course_modules WHERE course_id = ? ORDER BY sort_order', [id]),
-      lessons: await Db.all('SELECT id, module_id, title, sort_order, status, duration_seconds, media_asset_id FROM lessons WHERE course_id = ? ORDER BY sort_order', [id]) };
+      lessons: await Db.all('SELECT id, module_id, title, sort_order, status, duration_seconds, media_asset_id, video_url, body FROM lessons WHERE course_id = ? ORDER BY sort_order', [id]) };
     let v;
     await Db.transaction(async () => {
       // lock first and read the number inside: simultaneous requests then take turns instead of deadlocking
@@ -242,6 +243,20 @@ module.exports = {
     return res.go(`/admin/courses/${cid}`);
   },
 
+  /** Drag and drop: the new order of one module's lessons. */
+  reorder: async (req, res) => {
+    const cid = intval(req.params.id);
+    if (!(await course(req, cid))) return res.forbidden();
+    const ids = String((req.body || {}).order || '').split(',').map(intval).filter(Boolean);
+    const mid = req.int('module_id');
+    const have = (await Db.all('SELECT id FROM lessons WHERE course_id = ? AND module_id = ?', [cid, mid])).map((r) => Number(r.id));
+    if (ids.length === have.length && new Set(ids).size === ids.length && ids.every((i) => have.includes(i))) {
+      await Db.transaction(async () => { for (let i = 0; i < ids.length; i++) await Db.exec('UPDATE lessons SET sort_order = ? WHERE id = ?', [i + 1, ids[i]]); });
+      await audit(req, 'lesson.reorder', 'course', cid, { module: mid });
+    } else res.flash('error', 'The lessons changed meanwhile. Try again.');
+    return res.go(`/admin/courses/${cid}`);
+  },
+
   // ------------------------------------------------------------------ lessons
   lessonNew: async (req, res) => {
     const cid = intval(req.params.id);
@@ -272,8 +287,13 @@ module.exports = {
     const title = substr(req.str('title'), 255);
     let status = req.str('status') === 'published' ? 'published' : 'draft';
     if (title === '') { res.flash('error', 'Title is required.'); return res.go('/admin/lessons/' + l.id); }
-    if (status === 'published' && !l.media_asset_id) { res.flash('error', 'Upload a video before publishing this lesson.'); status = 'draft'; }
-    const data = { title, description: req.str('description') || null, status };
+    const link = req.str('video_url');
+    if (link && !embedUrl(link)) { res.flash('error', 'Only YouTube and Vimeo video links are supported.'); return res.go('/admin/lessons/' + l.id); }
+    const text = [...String((req.body || {}).body || '')].slice(0, 100000).join('').trim();
+    if (status === 'published' && !l.media_asset_id && !link && !text && !(await Db.val("SELECT 1 FROM lesson_resources WHERE lesson_id = ? AND kind = 'document' LIMIT 1", [l.id]))) {
+      res.flash('error', 'Add a video, a video link, lesson text or a document before publishing this lesson.'); status = 'draft';
+    }
+    const data = { title, description: req.str('description') || null, status, video_url: link || null, body: text || null };
     if (await Db.val('SELECT id FROM course_modules WHERE id = ? AND course_id = ?', [req.int('module_id'), l.course_id])) data.module_id = req.int('module_id');
     if (req.int('duration_minutes') > 0 && Number(l.duration_seconds) === 0) data.duration_seconds = req.int('duration_minutes') * 60;
     await Db.update('lessons', data, 'id = ?', [l.id]);
@@ -298,7 +318,7 @@ module.exports = {
     if (!l || !can(req, 'media.upload')) return res.forbidden();
     const kind = req.str('kind') === 'caption' ? 'caption' : 'document';
     const allowed = {};
-    for (const [ext, mime] of Object.entries(Media.DOC_MIMES)) { if ((ext === 'vtt' || ext === 'srt') === (kind === 'caption')) allowed[ext] = mime; }
+    for (const [ext, mime] of Object.entries(kind === 'caption' ? Media.DOC_MIMES : { ...Media.DOC_MIMES, ...Media.IMAGE_MIMES })) { if ((ext === 'vtt' || ext === 'srt') === (kind === 'caption')) allowed[ext] = mime; }
     const r = await Media.storeFile(req.file, allowed, 'resources', await Settings.int('upload.max_resource_mb', 25));
     if (!r.ok) { res.flash('error', r.error); return res.go('/admin/lessons/' + l.id); }
     await Db.insert('lesson_resources', { lesson_id: l.id, kind, language: kind === 'caption' ? (substr(req.str('language'), 10) || 'en') : null,

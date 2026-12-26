@@ -100,7 +100,31 @@ async function storeFile(file, allowed, dir, maxMb) {
   if (!v.ok) { cleanup(file); return { ok: false, error: v.error }; }
   const rel = dir + '/' + crypto.randomBytes(16).toString('hex') + '.' + v.ext;
   move(file.path, path.join(root(), rel));
+  await keep(rel);
   return { ok: true, path: rel, mime: v.mime, size: file.size };
+}
+
+const CHUNK = 1048576; // one row per MB stays well under max_allowed_packet
+/** Copy a stored file into the database: hosts that replace the disk on publish would otherwise lose it. */
+async function keep(rel) {
+  const data = fs.readFileSync(path.join(root(), rel));
+  await Db.transaction(async () => {
+    await Db.insert('stored_files', { path: rel, size_bytes: data.length });
+    for (let i = 0; i * CHUNK < data.length; i++) await Db.insert('stored_file_chunks', { path: rel, seq: i, data: data.subarray(i * CHUNK, (i + 1) * CHUNK) });
+  });
+}
+/** Like resolve(), but first puts the file back on disk from its database copy when it is missing. */
+async function fetchFile(rel) {
+  const here = resolve(rel);
+  if (here || !rel) return here;
+  const parts = await Db.all('SELECT data FROM stored_file_chunks WHERE path = ? ORDER BY seq', [String(rel)]);
+  if (!parts.length) return null;
+  const full = path.join(root(), String(rel));
+  if (!path.resolve(full).startsWith(root() + path.sep)) return null;
+  fs.mkdirSync(path.dirname(full), { recursive: true, mode: 0o750 });
+  fs.writeFileSync(full + '.part', Buffer.concat(parts.map((p) => p.data)));
+  fs.renameSync(full + '.part', full);
+  return resolve(rel);
 }
 function cleanup(file) { try { if (file && file.path) fs.unlinkSync(file.path); } catch (_) { /* already gone */ } }
 
@@ -198,4 +222,4 @@ async function processNext() {
   }
 }
 
-module.exports = { mp4Duration, VIDEO_MIMES, DOC_MIMES, IMAGE_MIMES, root, validate, storeVideo, storeFile, cleanup, resolve, encryptKey, decryptKey, ffmpegAvailable, processNext };
+module.exports = { mp4Duration, VIDEO_MIMES, DOC_MIMES, IMAGE_MIMES, root, validate, storeVideo, storeFile, keep, fetchFile, cleanup, resolve, encryptKey, decryptKey, ffmpegAvailable, processNext };

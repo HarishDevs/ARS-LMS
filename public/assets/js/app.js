@@ -164,3 +164,25 @@
     }, 60000);
   }
 })();
+
+// Drag and drop lesson ordering (the arrow buttons do the same from the keyboard)
+document.querySelectorAll('[data-sortable]').forEach(function (list) {
+  var dragged = null; var before = '';
+  var order = function () { return Array.prototype.map.call(list.children, function (c) { return c.dataset.id; }).join(','); };
+  list.addEventListener('dragstart', function (e) { dragged = e.target.closest('[draggable]'); before = order(); dragged.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragged.dataset.id); });
+  list.addEventListener('dragover', function (e) {
+    var over = e.target.closest('[draggable]');
+    if (!dragged) return;
+    e.preventDefault();
+    if (!over || over === dragged || over.parentNode !== list) return;
+    var box = over.getBoundingClientRect();
+    list.insertBefore(dragged, e.clientY > box.top + box.height / 2 ? over.nextSibling : over);
+  });
+  list.addEventListener('drop', function (e) { if (dragged) e.preventDefault(); });
+  list.addEventListener('dragend', function () {
+    if (!dragged) return;
+    dragged.classList.remove('dragging'); dragged = null;
+    var form = list.previousElementSibling;
+    if (order() !== before) { form.elements.order.value = order(); form.requestSubmit(); }
+  });
+});

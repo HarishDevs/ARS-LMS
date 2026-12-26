@@ -23,18 +23,30 @@ async function migrateUp(conn) {
   return pending;
 }
 
+const CATEGORIES = ['Technical Skills', 'Safety Training', 'HR Policies', 'IT Training', 'Soft Skills', 'Product Knowledge', 'Management Development', 'Compliance Training'];
+
 /** Idempotent: permission catalogue, default roles + matrix, default settings. Never resets existing roles. */
 async function seed() {
   const cfg = require('../config/permissions');
   const Settings = require('./services/settings');
   await Db.transaction(async () => {
+    const fresh = []; // permissions that did not exist before this start
     for (const [key, [module_, label]] of Object.entries(cfg.permissions)) {
+      if (!(await Db.val('SELECT id FROM permissions WHERE perm_key = ?', [key]))) fresh.push(key);
       await Db.exec('INSERT INTO permissions (perm_key, module, label) VALUES (?,?,?) ON DUPLICATE KEY UPDATE module = VALUES(module), label = VALUES(label)', [key, module_, label]);
     }
     for (const [slug, [name, desc, isSuper, perms]] of Object.entries(cfg.roles)) {
-      if (await Db.val('SELECT id FROM roles WHERE slug = ?', [slug])) continue; // admins may have customised it
+      const have = await Db.val('SELECT id FROM roles WHERE slug = ?', [slug]);
+      if (have) { // admins may have customised it: only brand-new permissions are added to their default roles
+        for (const p of perms.filter((x) => fresh.includes(x))) await Db.exec('INSERT IGNORE INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE perm_key = ?', [have, p]);
+        continue;
+      }
       const rid = await Db.insert('roles', { slug, name, description: desc, is_system: 1, is_super: isSuper ? 1 : 0 });
       for (const p of perms) await Db.exec('INSERT IGNORE INTO role_permissions (role_id, permission_id) SELECT ?, id FROM permissions WHERE perm_key = ?', [rid, p]);
+    }
+    const org = await Db.val('SELECT id FROM organizations ORDER BY id LIMIT 1');
+    if (org && fresh.includes('training.manage')) { // suggested library categories, added once
+      for (const name of CATEGORIES) if (!(await Db.val('SELECT id FROM course_categories WHERE organization_id = ? AND name = ?', [org, name]))) await Db.insert('course_categories', { organization_id: org, name });
     }
     for (const [k, v] of Object.entries(Settings.defaults)) await Db.exec('INSERT IGNORE INTO settings (setting_key, setting_value) VALUES (?,?)', [k, v]);
   });
@@ -52,7 +64,10 @@ async function ensureAdmin() {
   const Auth = require('./services/auth');
   await Db.transaction(async () => {
     let org = Number(await Db.val('SELECT id FROM organizations ORDER BY id LIMIT 1'));
-    if (!org) org = await Db.insert('organizations', { name: 'ARS Steels', slug: 'ars-steels' });
+    if (!org) {
+      org = await Db.insert('organizations', { name: 'ARS Steels', slug: 'ars-steels' });
+      for (const name of CATEGORIES) await Db.insert('course_categories', { organization_id: org, name });
+    }
     const id = await Db.insert('users', { organization_id: org, employee_id: 'ADMIN001', name: Env.get('ADMIN_NAME', 'Administrator'), email, password_hash: Auth.hashPassword(password), must_change_password: 1 });
     await Db.exec("INSERT INTO user_roles (user_id, role_id) SELECT ?, id FROM roles WHERE slug IN ('super_admin','learner')", [id]);
   });

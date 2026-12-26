@@ -1,0 +1,29 @@
+<% head.title = title;
+const v = function (k) { return t[k] === null || t[k] === undefined ? '' : String(t[k]); };
+const err = function (k) { return errors[k] ? '<div class="field-error">' + e(errors[k]) + '</div>' : ''; };
+const input = function (k, label, type, extra) { return '<div class="field"><label for="' + k + '">' + e(label) + '</label><input id="' + k + '" name="' + k + '" type="' + type + '" value="' + e(v(k)) + '" ' + (extra || '') + '>' + err(k) + '</div>'; };
+const area = function (k, label) { return '<div class="field"><label for="' + k + '">' + e(label) + '</label><textarea id="' + k + '" name="' + k + '" maxlength="5000">' + e(v(k)) + '</textarea></div>'; };
+const tick = function (k, label) { return '<label class="check"><input type="checkbox" name="' + k + '" value="1"' + (Number(t[k]) || t[k] === '1' ? ' checked' : '') + '> ' + e(label) + '</label>'; };
+%>
+<form class="card form-wide" method="post" action="<%= url(t.id ? '/admin/training/' + t.id + '/edit' : '/admin/training') %>"><%- csrf_field() %>
+  <% if (Object.keys(errors).length) { %><div class="alert alert-error" role="alert">Not saved. <%= Object.values(errors).join(' ') %></div><% } %>
+  <fieldset><legend>Programme</legend>
+    <div class="grid-2"><%- input('code', 'Training ID', 'text', 'required maxlength="40"') %><%- input('title', 'Title', 'text', 'required maxlength="255"') %>
+      <div class="field"><label for="category_id">Category</label><select id="category_id" name="category_id"><option value="">—</option><% cats.forEach(function (c) { %><option value="<%= c.id %>"<%- Number(t.category_id) === Number(c.id) ? ' selected' : '' %>><%= c.name %></option><% }) %></select></div>
+      <div class="field"><label for="training_type">Internal or external</label><select id="training_type" name="training_type"><option value="internal">Internal</option><option value="external"<%- t.training_type === 'external' ? ' selected' : '' %>>External</option></select></div></div>
+    <%- area('description', 'Description') %><%- area('objectives', 'Training objectives') %><%- area('instructions', 'Instructions for participants') %>
+  </fieldset>
+  <fieldset><legend>Delivery</legend>
+    <div class="grid-2"><%- input('trainer_name', 'Trainer(s)', 'text', 'required maxlength="255"') %><%- input('trainer_org', 'Trainer organisation', 'text', 'maxlength="190"') %>
+      <div class="field"><label for="mode">Mode</label><select id="mode" name="mode"><% Object.keys(MODES).forEach(function (k) { %><option value="<%= k %>"<%- t.mode === k ? ' selected' : '' %>><%= MODES[k] %></option><% }) %></select></div>
+      <%- input('venue', 'Venue or meeting link', 'text', 'maxlength="190"') %><%- input('capacity', 'Maximum participants', 'number', 'min="1"') %><%- input('cost', 'Programme cost (INR, optional)', 'number', 'min="0" step="0.01"') %></div>
+  </fieldset>
+  <fieldset><legend>Completion rules</legend>
+    <%- input('min_attendance_pct', 'Minimum attendance (%)', 'number', 'required min="0" max="100"') %>
+    <%- tick('require_assessment', 'Participants must pass an assessment (HR records the result)') %>
+    <%- tick('is_mandatory', 'Mandatory training') %>
+    <%- tick('issue_certificate', 'Generate a certificate on completion') %>
+    <p class="hint">HR confirmation is always required. Attendance alone never completes a training.</p>
+  </fieldset>
+  <div class="row"><button class="btn">Save training</button><a class="btn btn-ghost" href="<%= url(t.id ? '/admin/training/' + t.id : '/admin/training') %>">Cancel</a></div>
+</form>

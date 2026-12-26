@@ -10,6 +10,7 @@ const err = function (k) { return errors[k] ? '<div class="field-error">' + e(er
     <div class="field"><label for="title">Title</label><input id="title" name="title" value="<%- v('title') %>" required maxlength="255"><%- err('title') %></div>
   </div>
   <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="4" maxlength="5000"><%- v('description') %></textarea></div>
+    <div class="field"><label for="objectives">Learning objectives</label><textarea id="objectives" name="objectives" rows="4" maxlength="5000"><%= c.objectives || '' %></textarea></div>
   <div class="grid-2">
     <div class="field"><label for="category_id">Category</label><select id="category_id" name="category_id"><option value="">—</option><% cats.forEach(function (x) { %><option value="<%= parseInt(x.id, 10) %>"<%- (parseInt(c.category_id, 10) || 0) === Number(x.id) ? ' selected' : '' %>><%= x.name %></option><% }) %></select></div>
     <div class="field"><label for="trainer_id">Trainer</label><select id="trainer_id" name="trainer_id"><option value="">—</option><% trainers.forEach(function (x) { %><option value="<%= parseInt(x.id, 10) %>"<%- (parseInt(c.trainer_id, 10) || 0) === Number(x.id) ? ' selected' : '' %>><%= x.name %></option><% }) %></select></div>

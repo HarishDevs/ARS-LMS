@@ -5,7 +5,7 @@
     <div class="row" style="gap:6px"><%- access.mandatory ? badge('Mandatory', 'danger') : '' %><%- status_badge((enr && enr.status) || 'not_started') %><%- badge(String(course.difficulty || '').charAt(0).toUpperCase() + String(course.difficulty || '').slice(1), 'neutral') %></div>
     <h1 style="margin-top:8px"><%= course.title %></h1>
     <p class="muted"><%= course.code %><%= course.category ? ' · ' + course.category : '' %><%= course.trainer ? ' · Trainer: ' + course.trainer : '' %><%= course.duration_minutes ? ' · ' + parseInt(course.duration_minutes, 10) + ' min' : '' %><%= access.due_at ? ' · Due ' + fdate(access.due_at) : '' %></p>
-    <p><%- nl2br(course.description || '') %></p>
+    <p><%- nl2br(course.description || '') %></p><% if (course.objectives) { %><h3>What you will learn</h3><p><%- nl2br(course.objectives) %></p><% } %>
   </div>
   <div class="card" style="min-width:240px">
     <div class="small muted">Your progress</div>

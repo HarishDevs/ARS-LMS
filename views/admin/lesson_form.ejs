@@ -4,6 +4,8 @@
   <form class="card" method="post" action="<%= url('/admin/lessons/' + l.id) %>"><%- csrf_field() %><h3>Lesson details</h3>
     <div class="field"><label for="title">Title</label><input id="title" name="title" value="<%= l.title %>" required maxlength="255"></div>
     <div class="field"><label for="description">Description</label><textarea id="description" name="description" rows="4"><%= l.description || '' %></textarea></div>
+    <div class="field"><label for="video_url">Video link (YouTube or Vimeo)</label><input id="video_url" name="video_url" type="url" maxlength="500" value="<%= l.video_url || '' %>" placeholder="https://"><div class="hint">Used when no video file is uploaded. The video stays on the other service.</div></div>
+    <div class="field"><label for="body">Lesson text</label><textarea id="body" name="body" rows="8"><%= l.body || '' %></textarea></div>
     <div class="field"><label for="module_id">Module</label><select id="module_id" name="module_id"><% modules.forEach(function (m) { %><option value="<%= parseInt(m.id, 10) %>"<%- Number(l.module_id) === Number(m.id) ? ' selected' : '' %>><%= m.title %></option><% }) %></select></div>
     <% if ((parseInt(l.duration_seconds, 10) || 0) === 0) { %><div class="field"><label for="duration_minutes">Duration (minutes)</label><input id="duration_minutes" name="duration_minutes" type="number" min="0"><div class="hint">Auto-detected when the video worker processes the file; set manually until then.</div></div><% } else { %><p class="small muted">Duration: <%= fdur(parseInt(l.duration_seconds, 10)) %></p><% } %>
     <div class="field"><label for="status">Status</label><select id="status" name="status"><option value="draft"<%- l.status === 'draft' ? ' selected' : '' %>>Draft</option><option value="published"<%- l.status === 'published' ? ' selected' : '' %>>Published</option></select></div>
@@ -19,7 +21,7 @@
       <% resources.forEach(function (r) { %><div class="row between" style="padding:4px 0"><span><%= r.title %> <span class="small muted"><%= r.kind %><%- r.language ? ' · ' + e(r.language) : '' %></span></span>
         <form method="post" action="<%= url('/admin/lessons/' + l.id + '/resources/' + r.id + '/delete') %>"><%- csrf_field() %><button class="btn btn-ghost btn-sm">Remove</button></form></div><% }) %>
       <% if (can('media.upload')) { %><form method="post" enctype="multipart/form-data" data-upload="<%= parseInt(0, 10) || 0 %>" action="<%= url('/admin/lessons/' + l.id + '/resources') %>" style="margin-top:10px"><%- csrf_field() %>
-        <div class="grid-2"><div class="field"><label for="kind">Type</label><select id="kind" name="kind"><option value="document">Document (PDF, DOCX, PPTX, XLSX, TXT)</option><option value="caption">Caption (VTT / SRT)</option></select></div>
+        <div class="grid-2"><div class="field"><label for="kind">Type</label><select id="kind" name="kind"><option value="document">Document or image (PDF, Word, PowerPoint, Excel, TXT, JPG, PNG)</option><option value="caption">Caption (VTT / SRT)</option></select></div>
           <div class="field"><label for="language">Caption language</label><input id="language" name="language" placeholder="en" maxlength="10"></div></div>
         <div class="field"><label for="rtitle">Title</label><input id="rtitle" name="title" maxlength="255"></div>
         <div class="field"><label for="file">File</label><input id="file" type="file" name="file" required></div><button class="btn btn-ghost">Add</button></form><% } %></div>

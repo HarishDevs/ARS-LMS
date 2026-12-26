@@ -62,7 +62,8 @@ async function layout(label) {
     const d = document.documentElement;
     if (d.scrollWidth > d.clientWidth + 1) out.push(`page scrolls sideways by ${d.scrollWidth - d.clientWidth}px`);
     document.querySelectorAll('img').forEach((i) => { if (i.complete && !i.naturalWidth && i.offsetParent) out.push('broken image ' + i.getAttribute('src')); });
-    const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); const tops = []; for (const x of r.getClientRects()) if (x.width > 1 && !tops.some((y) => Math.abs(y - x.top) < 9)) tops.push(x.top); return tops.length; };
+    // text only: an icon stacked above its label (the phone tab bar) is not a wrapped label
+    const lines = (el) => { const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); const tops = []; const r = document.createRange(); for (let t = walk.nextNode(); t; t = walk.nextNode()) { if (!t.textContent.trim()) continue; r.selectNodeContents(t); for (const x of r.getClientRects()) if (x.width > 1 && !tops.some((y) => Math.abs(y - x.top) < 9)) tops.push(x.top); } return tops.length; };
     document.querySelectorAll('.btn, .badge, th, .sidebar a, .topbar nav a, .tabbar a').forEach((el) => {
       if (!el.offsetParent || el.querySelector('br, div, p')) return;
       if (lines(el) > 1) out.push(`wrapped ${el.tagName.toLowerCase()}.${el.className} "${el.textContent.trim().slice(0, 30)}"`);

@@ -1,0 +1,15 @@
+DROP TABLE IF EXISTS training_files;
+DROP TABLE IF EXISTS training_attendance_log;
+DROP TABLE IF EXISTS training_attendance;
+DROP TABLE IF EXISTS training_participants;
+DROP TABLE IF EXISTS training_sessions;
+DROP TABLE IF EXISTS trainings;
+DROP TABLE IF EXISTS course_request_files;
+DROP TABLE IF EXISTS course_request_events;
+DROP TABLE IF EXISTS course_requests;
+DROP TABLE IF EXISTS stored_file_chunks;
+DROP TABLE IF EXISTS stored_files;
+ALTER TABLE departments DROP FOREIGN KEY fk_dept_head, DROP COLUMN head_user_id;
+ALTER TABLE courses DROP COLUMN objectives;
+ALTER TABLE lessons DROP COLUMN video_url, DROP COLUMN body;
+ALTER TABLE lesson_progress DROP COLUMN opened_at;

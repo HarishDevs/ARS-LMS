@@ -1,0 +1,18 @@
+<% head.title = 'My team'; %>
+<div class="page-head"><h1>My team</h1><p class="muted"><%= headed.length ? headed.map(function (d) { return d.name; }).join(', ') : 'Requests from people who report to you' %></p></div>
+<div class="stats">
+  <div class="stat"><b><%= team.length %></b><span class="muted">Employees</span></div>
+  <div class="stat"><b><%= pending.length %></b><span class="muted">Requests to approve</span></div>
+  <div class="stat"><b><%= approved %></b><span class="muted">Approved requests</span></div>
+  <div class="stat"><b><%= team.reduce(function (n, m) { return n + m.mandatory_open; }, 0) %></b><span class="muted">Mandatory pending</span></div>
+  <div class="stat"><b><%= team.reduce(function (n, m) { return n + m.overdue; }, 0) %></b><span class="muted">Overdue</span></div>
+  <div class="stat"><b><%= Math.round(team.reduce(function (n, m) { return n + m.hours; }, 0) * 10) / 10 %></b><span class="muted">Learning hours</span></div>
+</div>
+<section class="section"><h2>Waiting for your approval</h2>
+<% if (!pending.length) { %><p class="muted">Nothing to approve.</p><% } else { %><div class="card flush table-wrap"><table><thead><tr><th>Employee</th><th>Course</th><th>Fee</th><th>Starts</th><th></th></tr></thead><tbody>
+<% pending.forEach(function (q) { %><tr><td><%= q.employee %></td><td><%= q.title %><div class="small muted"><%= q.provider %></div></td><td><%= q.currency %> <%= Number(q.fee).toLocaleString('en-IN') %></td><td><%= fdate(q.start_date) %></td><td><a class="btn btn-sm" href="<%= url('/requests/' + q.id) %>">Review</a></td></tr><% }) %></tbody></table></div><% } %></section>
+<section class="section"><h2>Team learning</h2>
+<% if (!team.length) { %><p class="muted">No employees in a department you head.</p><% } else { %><div class="card flush table-wrap"><table><thead><tr><th>Employee</th><th>Completed</th><th>In progress</th><th>Mandatory pending</th><th>Overdue</th><th>Hours</th></tr></thead><tbody>
+<% team.forEach(function (m) { %><tr><td><a href="<%= url('/people/' + m.id) %>"><%= m.name %></a><div class="small muted"><%= m.emp %></div></td><td><%= m.completed %></td><td><%= m.in_progress %></td><td><%= m.mandatory_open %></td><td><%- m.overdue ? badge(String(m.overdue), 'danger') : '0' %></td><td><%= m.hours %></td></tr><% }) %></tbody></table></div><% } %></section>
+<section class="section"><h2>Upcoming HR training</h2>
+<% if (!upcoming.length) { %><p class="muted">No scheduled training for your people.</p><% } else { %><div class="card"><% upcoming.forEach(function (t) { %><div class="list-row"><span><%= t.title %></span><span class="small muted"><%= fdate(t.next_date) %>, <%= t.people %> from your team</span></div><% }) %></div><% } %></section>

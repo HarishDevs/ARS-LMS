@@ -27,6 +27,9 @@ module.exports = {
     'settings.manage': ['settings', 'Manage system configuration'],
     'audit.view': ['audit', 'View audit logs and login history'],
     'notifications.send': ['notifications', 'Send announcements'],
+    'requests.review_hr': ['requests', 'Review course requests and verify certificates (HR)'],
+    'training.manage': ['training', 'Schedule training, nominate people and record attendance'],
+    'learning.view_all': ['learning', 'View every employee\'s learning record'],
   },
   roles: {
     super_admin: ['Super Admin', 'Full access to everything', true, []],
@@ -34,7 +37,12 @@ module.exports = {
       'users.view', 'users.manage', 'users.manage_all', 'users.import', 'org.manage',
       'courses.view_all', 'courses.create', 'courses.edit', 'courses.delete', 'courses.publish', 'courses.manage_all',
       'media.upload', 'assignments.manage', 'assessments.manage', 'reports.view', 'reports.export',
-      'certificates.manage', 'audit.view', 'notifications.send',
+      'certificates.manage', 'audit.view', 'notifications.send', 'learning.view_all', 'training.manage',
+    ]],
+    hr: ['HR (Learning & Development)', 'Approves course requests, verifies certificates and runs training', false, [
+      'users.view', 'courses.view_all', 'courses.create', 'courses.edit', 'courses.delete', 'courses.publish', 'courses.manage_all', 'media.upload',
+      'assignments.manage', 'assessments.manage', 'reports.view', 'reports.export', 'notifications.send',
+      'requests.review_hr', 'training.manage', 'learning.view_all',
     ]],
     dept_admin: ['Department Administrator', 'Manages users and assignments within own department', false, [
       'users.view', 'users.manage', 'assignments.manage', 'reports.view', 'reports.export',

@@ -98,7 +98,7 @@ module.exports = {
       [toInt(req.params.rid), toInt(req.params.id)]);
     const acc = r ? await AccessPolicy.checkCourse(req.user, Number(r.course_id), req.ip, null, false) : null;
     if (!r || !acc.allowed || (r.lesson_status !== 'published' && acc.reason !== 'staff_preview')) return res.fail('forbidden', 'Not available.', 403);
-    const file = Media.resolve(r.storage_path);
+    const file = await Media.fetchFile(r.storage_path);
     if (!file) return res.fail('not_found', 'Not found.', 404);
     let text = fs.readFileSync(file, 'utf8');
     if (file.endsWith('.srt')) text = 'WEBVTT\n\n' + text.replace(/(\d{2}:\d{2}:\d{2}),(\d{3})/g, '$1.$2'); // browsers need WebVTT

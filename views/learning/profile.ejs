@@ -1,0 +1,18 @@
+<% head.title = own ? 'My learning' : 'Learning record'; const mark = { GENERAL_LIBRARY: 'lib', EMPLOYEE_COURSE_REQUEST: 'req', HR_SCHEDULED_TRAINING: 'trn' }; %>
+<div class="page-head"><h1><%= own ? 'My learning' : person.name %></h1><p class="muted"><%= own ? 'Everything from the library, your course requests and HR training, in one record.' : [person.employee_id, info && info.department, info && info.designation].filter(Boolean).join(' · ') %></p></div>
+<div class="stats">
+  <% [['Courses and training assigned', s.assigned], ['Completed', s.completed], ['In progress', s.in_progress], ['Pending', s.pending], ['Overdue', s.overdue], ['Learning hours', s.hours], ['Certificates', s.certificates], ['Training sessions attended', s.sessions_attended], ['Course requests', s.requests], ['Requests approved', s.requests_approved], ['Requests rejected', s.requests_rejected]].forEach(function (k) { %><div class="stat"><b><%= k[1] %></b><span class="muted"><%= k[0] %></span></div><% }) %>
+</div>
+<form class="inline-form card section" method="get" action="">
+  <div class="field"><label for="source">Source</label><select id="source" name="source"><option value="">All sources</option><% Object.keys(SOURCES).forEach(function (k) { %><option value="<%= k %>"<%- f.source === k ? ' selected' : '' %>><%= SOURCES[k] %></option><% }) %></select></div>
+  <div class="field"><label for="state">Status</label><select id="state" name="state"><option value="">Any status</option><% Object.keys(STATES).forEach(function (k) { %><option value="<%= k %>"<%- f.state === k ? ' selected' : '' %>><%= STATES[k] %></option><% }) %></select></div>
+  <div class="field"><label for="category">Category</label><select id="category" name="category"><option value="">Any category</option><% categories.forEach(function (c) { %><option<%- f.category === c ? ' selected' : '' %>><%= c %></option><% }) %></select></div>
+  <div class="field"><label for="from">From</label><input id="from" type="date" name="from" value="<%= f.from %>"></div>
+  <div class="field"><label for="to">To</label><input id="to" type="date" name="to" value="<%= f.to %>"></div>
+  <button class="btn btn-ghost">Filter</button></form>
+<div class="card flush table-wrap" style="margin-top:14px"><table><thead><tr><th>Activity</th><th>Source</th><th>Date</th><th>Hours</th><th>Status</th><th>Result</th></tr></thead><tbody>
+<% items.forEach(function (i) { %><tr><td><% if (own) { %><a href="<%= url(i.url) %>"><%= i.title %></a><% } else if (i.source === 'EMPLOYEE_COURSE_REQUEST') { %><a href="<%= url(i.url) %>"><%= i.title %></a><% } else { %><%= i.title %><% } %><div class="small muted"><%= i.category || '' %><%= i.mandatory ? ' · Mandatory' : '' %></div></td>
+  <td><span class="src src-<%= mark[i.source] %>"><%= SOURCES[i.source] %></span></td><td class="small"><%= i.date ? fdate(i.date) : '—' %><%= i.due && i.state !== 'completed' ? ' · due ' + fdate(i.due) : '' %></td><td><%= i.hours || '—' %></td>
+  <td><%- include('/partials/status', { k: i.state, label: i.status }) %></td>
+  <td class="small"><% if (i.certificate) { %><a href="<%= url(i.certificate) %>">Certificate</a> <% } %><%= i.score !== null && i.score !== undefined ? 'Score ' + Number(i.score) + '%' : '' %><%= i.attendance ? ' · ' + i.attendance.pct + '% attended' : '' %></td></tr>
+<% }); if (!items.length) { %><tr><td colspan="6" class="center muted" style="padding:28px">No learning activity matches.</td></tr><% } %></tbody></table></div>

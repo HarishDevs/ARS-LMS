@@ -36,6 +36,13 @@ async function tick() {
         await Notifier.send(uid, over ? 'overdue' : 'due_soon', (over ? 'Overdue: ' : 'Due soon: ') + a.title, 'Due ' + a.due_at, '/course/' + a.course_id, key);
       }
     }
+    // the day before (and on the day of) each training session
+    const soon = await Db.all(`SELECT s.id, s.session_date, s.start_time, t.id AS tid, t.title, COALESCE(s.venue, t.venue) AS venue, p.user_id
+      FROM training_sessions s JOIN trainings t ON t.id = s.training_id AND t.cancelled_at IS NULL JOIN training_participants p ON p.training_id = t.id
+      WHERE s.session_date BETWEEN ? AND ? LIMIT 5000`, [todayStr(), todayStr(86400)]);
+    for (const s of soon) {
+      await Notifier.send(Number(s.user_id), 'training', 'Training reminder: ' + s.title, `${s.session_date} at ${String(s.start_time).slice(0, 5)} ${s.venue || ''}`.trim(), '/training/' + s.tid, `trr:${s.id}:${s.user_id}`);
+    }
     await Db.exec('DELETE FROM video_sessions WHERE last_heartbeat_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY)');
     await Db.exec('DELETE FROM password_resets WHERE expires_at < (UTC_TIMESTAMP() - INTERVAL 1 DAY)');
     if (Math.floor(Math.random() * 60) === 0) await Audit.purge(await Settings.int('audit.retention_days', 365));

@@ -1,0 +1,61 @@
+<% head.title = title;
+const act = url('/requests/' + r.id + '/action');
+const has = function (a) { return can_do.includes(a); };
+const ACTION = { created: 'Draft created', submit: 'Submitted', hod_approve: 'HOD approved', hod_return: 'HOD asked for clarification', hod_reject: 'HOD rejected', hr_approve: 'HR approved', hr_return: 'HR asked for clarification', hr_reject: 'HR rejected', start: 'Course started', proof: 'Certificate submitted', verify: 'HR verified the certificate', verify_reject: 'HR rejected the certificate', cancel: 'Cancelled' };
+const steps = [['Submitted', 'hod_pending'], ['HOD approval', 'hr_pending'], ['HR approval', 'approved'], ['Course', 'in_progress'], ['Verification', 'verify_pending'], ['Completed', 'completed']];
+const at = { draft: -1, hod_returned: -1, hod_pending: 0, hod_rejected: 0, hr_pending: 1, hr_returned: 0, hr_rejected: 1, approved: 2, in_progress: 2, verify_pending: 3, verify_rejected: 3, completed: 5, cancelled: -1 }[r.status];
+%>
+<p class="small"><a href="<%= url(rel.owner ? '/requests' : rel.hr ? '/admin/requests' : '/team') %>">← Back</a></p>
+<div class="row between page-head"><div><h1><%= r.title %></h1><p class="muted">Request #<%= r.id %> by <a href="<%= url('/people/' + r.user_id) %>"><%= r.employee %></a> (<%= r.emp_no %>)</p></div><%- include('/partials/status', { k: r.status, label: STATUS[r.status] }) %></div>
+<ol class="steps" aria-label="Approval progress"><% steps.forEach(function (s, i) { %><li class="<%= i <= at ? 'done' : '' %>"><%= s[0] %></li><% }) %></ol>
+<% if (r.status === 'hod_pending') { %><p class="muted">Waiting for <%= approver || 'a HOD to be assigned' %>.</p><% } %>
+<div class="split">
+  <div class="stack">
+    <% if (has('hod_approve') || has('hr_approve') || has('verify')) { %>
+    <form class="card decision" method="post" action="<%= act %>"><%- csrf_field() %>
+      <h2><%= has('verify') ? 'Verify the certificate' : 'Your decision' %></h2>
+      <% if (has('verify')) { %><p class="muted">Check the name, the course and the completion date on the document below before confirming.</p><% } %>
+      <% if (has('hr_approve')) { %><div class="field"><label for="approved_budget">Approved budget (<%= r.currency %>, optional)</label><input id="approved_budget" name="approved_budget" type="number" min="0" step="0.01" value="<%= r.fee %>"></div><% } %>
+      <div class="field"><label for="remarks">Remarks <span class="muted">(required to return or reject)</span></label><textarea id="remarks" name="remarks" maxlength="1000"></textarea></div>
+      <div class="row">
+        <% if (has('hod_approve')) { %><button class="btn" name="action" value="hod_approve">Approve</button><button class="btn btn-ghost" name="action" value="hod_return">Return for clarification</button><button class="btn btn-danger" name="action" value="hod_reject">Reject</button><% } %>
+        <% if (has('hr_approve')) { %><button class="btn" name="action" value="hr_approve">Approve</button><button class="btn btn-ghost" name="action" value="hr_return">Return for clarification</button><button class="btn btn-danger" name="action" value="hr_reject">Reject</button><% } %>
+        <% if (has('verify')) { %><button class="btn" name="action" value="verify">Verify and complete</button><button class="btn btn-danger" name="action" value="verify_reject">Reject certificate</button><% } %>
+      </div></form>
+    <% } %>
+    <% if (has('submit') || has('start')) { %><div class="card row">
+      <% if (has('submit')) { %><a class="btn btn-ghost" href="<%= url('/requests/' + r.id + '/edit') %>"><%- icon('edit', 16) %> Edit</a><form method="post" action="<%= act %>"><%- csrf_field() %><button class="btn" name="action" value="submit"><%= r.status === 'draft' ? 'Submit for approval' : 'Resubmit' %></button></form><% } %>
+      <% if (has('start')) { %><form method="post" action="<%= act %>"><%- csrf_field() %><button class="btn" name="action" value="start">I have started the course</button></form><% } %></div><% } %>
+    <% if (has('proof')) { %>
+    <form class="card" method="post" enctype="multipart/form-data" action="<%= url('/requests/' + r.id + '/proof') %>"><%- csrf_field() %>
+      <h2><%= r.status === 'verify_rejected' ? 'Upload a corrected certificate' : 'Finished? Submit your certificate' %></h2>
+      <div class="grid-2"><div class="field"><label for="completion_date">Completion date</label><input id="completion_date" type="date" name="completion_date" max="<%= today %>" required></div>
+        <div class="field"><label for="actual_hours">Actual duration (hours)</label><input id="actual_hours" type="number" name="actual_hours" min="1" step="0.5" value="<%= Number(r.duration_hours) %>" required></div></div>
+      <div class="field"><label for="cert">Certificate (PDF or image)</label><input id="cert" type="file" name="file" accept=".pdf,.jpg,.jpeg,.png,.webp" required></div>
+      <div class="field"><label for="cremarks">Completion remarks</label><textarea id="cremarks" name="remarks" maxlength="1000"></textarea></div>
+      <button class="btn">Submit for HR verification</button></form>
+    <% } %>
+    <div class="card"><h2>Documents</h2>
+      <% if (!files.length) { %><p class="muted">None attached.</p><% } %>
+      <% files.forEach(function (f) { %><div class="list-row"><a href="<%= url('/requests/' + r.id + '/files/' + f.id) %>"><%- icon('download', 16) %> <%= f.name %></a><span class="small muted"><%= f.kind === 'certificate' ? 'Certificate, submission ' + f.submission_no : f.kind === 'completion' ? 'Completion document' : 'Supporting' %>, <%= fdatetime(f.created_at) %></span></div><% }) %>
+      <% if (rel.owner && !['completed', 'cancelled', 'hod_rejected', 'hr_rejected', 'hod_pending', 'hr_pending'].includes(r.status)) { %>
+      <form class="row" style="margin-top:12px" method="post" enctype="multipart/form-data" action="<%= url('/requests/' + r.id + '/documents') %>"><%- csrf_field() %><input type="file" name="file" required aria-label="Document to add" style="flex:1 1 220px;width:auto"><button class="btn btn-ghost">Add document</button></form><% } %></div>
+    <div class="card"><h2>History</h2><ol class="timeline">
+      <% events.forEach(function (ev) { %><li><strong><%= ACTION[ev.action] || ev.action %></strong> <span class="muted small">by <%= ev.actor_name %>, <%= fdatetime(ev.created_at) %></span><% if (ev.remarks) { %><div class="quote"><%= ev.remarks %></div><% } %></li><% }) %>
+    </ol></div>
+    <% if (has('cancel')) { %><form method="post" action="<%= act %>" data-confirm="Cancel this request?"><%- csrf_field() %><button class="btn btn-ghost btn-sm" name="action" value="cancel">Cancel this request</button></form><% } %>
+  </div>
+  <aside class="card"><h2>Details</h2><dl class="facts">
+    <dt>Department</dt><dd><%= r.department || '—' %></dd><dt>Designation</dt><dd><%= r.designation || '—' %></dd>
+    <dt>Provider</dt><dd><%= r.provider %></dd><dt>Category</dt><dd><%= r.category || '—' %></dd><dt>Type</dt><dd><%= TYPES[r.training_type] || r.training_type %>, <%= MODES[r.mode] || r.mode %></dd>
+    <dt>Proposed</dt><dd><%= fdate(r.start_date) %> to <%= fdate(r.end_date) %>, <%= Number(r.duration_hours) %> h</dd>
+    <dt>Estimated fee</dt><dd><%= r.currency %> <%= Number(r.fee).toLocaleString('en-IN') %></dd>
+    <% if (r.approved_budget !== null) { %><dt>Approved budget</dt><dd><%= r.currency %> <%= Number(r.approved_budget).toLocaleString('en-IN') %></dd><% } %>
+    <% if (r.completion_date) { %><dt>Completed on</dt><dd><%= fdate(r.completion_date) %>, <%= Number(r.actual_hours) %> h</dd><% } %>
+    <% if (r.website) { %><dt>Website</dt><dd><a href="<%= r.website %>" target="_blank" rel="noopener noreferrer">Open course page</a></dd><% } %></dl>
+    <% if (r.description) { %><h3>Description</h3><p><%- nl2br(r.description) %></p><% } %>
+    <% if (r.objectives) { %><h3>Objectives</h3><p><%- nl2br(r.objectives) %></p><% } %>
+    <h3>Reason</h3><p><%- nl2br(r.reason) %></p>
+    <% if (r.benefit) { %><h3>Expected benefit</h3><p><%- nl2br(r.benefit) %></p><% } %>
+  </aside>
+</div>

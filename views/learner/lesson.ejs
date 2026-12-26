@@ -1,7 +1,8 @@
-<% head.title = lesson.title; head.scripts = ['assets/vendor/hls.min.js', 'assets/js/player.js']; %>
+<% head.title = lesson.title; head.scripts = manual ? [] : ['assets/vendor/hls.min.js', 'assets/js/player.js']; %>
 <p class="small"><a href="<%= url('/course/' + lesson.course_id) %>">← <%= lesson.course_title %></a></p>
 <div class="player-layout">
   <div>
+    <% if (!manual) { %>
     <div id="player-root" data-base="<%= base_path() %>" data-lesson="<%= parseInt(lesson.id, 10) %>" data-next="<%= next ? url('/lesson/' + next.id) : '' %>" data-csrf="<%= csrf_token() %>">
       <div class="player-box">
         <video id="player" controls playsinline preload="metadata" controlslist="nodownload noremoteplayback" disablepictureinpicture crossorigin="use-credentials"></video>
@@ -10,12 +11,20 @@
         <div class="player-msg show loading" id="player-msg" role="status"><div><img src="<%= brand.url('APP_ICON') %>" width="72" height="72" alt="" style="border-radius:16px;margin-bottom:10px"><div class="spinner" aria-hidden="true"></div><p id="player-msg-text">Preparing secure playback…</p><button class="btn" id="player-msg-btn" type="button" hidden></button></div></div>
       </div>
     </div>
+    <% } else if (embed) { %>
+    <div class="player-box"><iframe src="<%= embed %>" title="<%= lesson.title %>" allow="fullscreen; picture-in-picture; encrypted-media" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" sandbox="allow-scripts allow-same-origin allow-presentation allow-popups"></iframe></div>
+    <% } %>
     <div class="row between" style="margin:14px 0">
       <h1 style="margin:0"><%= lesson.title %></h1>
-      <div class="row" role="group" aria-label="Playback speed"><span class="small muted">Speed</span>
+      <% if (!manual) { %><div class="row" role="group" aria-label="Playback speed"><span class="small muted">Speed</span>
         <% ['0.75', '1', '1.25', '1.5', '2'].forEach(function (sp) { %><button type="button" class="btn btn-ghost btn-sm" data-speed="<%= sp %>" aria-pressed="<%= sp === '1' ? 'true' : 'false' %>"><%= sp %>×</button><% }) %></div>
+      <% } %>
     </div>
+    <% if (manual && lesson.body) { %><div class="card lesson-text"><%- nl2br(lesson.body) %></div><% } %>
     <p class="muted"><%- nl2br(lesson.description || '') %></p>
+    <% if (manual && lesson.status === 'published') { %>
+    <% if (done) { %><p><%- badge('Completed', 'success') %></p><% } else { %><form method="post" action="<%= url('/lesson/' + lesson.id + '/complete') %>" style="margin-bottom:14px"><%- csrf_field() %><button class="btn"><%- icon('check', 16) %> Mark as completed</button> <span class="small muted">Available after <%= fdur(minimum) %> on this page.</span></form><% } %>
+    <% } %>
     <div class="row"><% if (prev) { %><a class="btn btn-ghost" href="<%= url('/lesson/' + prev.id) %>">‹ Previous</a><% } %><% if (next) { %><a class="btn" href="<%= url('/lesson/' + next.id) %>">Next lesson ›</a><% } %></div>
     <% if (resources.length) { %><div class="card" style="margin-top:18px"><h3>Supporting documents</h3>
       <% resources.forEach(function (r) { %><div class="row between" style="padding:6px 0"><span><%- icon('log', 16) %> <%= r.title %></span><a class="btn btn-ghost btn-sm" href="<%= url('/resource/' + r.id) %>"><%- icon('download', 16) %> Download</a></div><% }) %></div><% } %>

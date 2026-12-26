@@ -1,0 +1,8 @@
+<% head.title = title; %>
+<p class="small"><a href="<%= url('/admin/training/' + t.id) %>">← <%= t.title %></a></p>
+<div class="alert alert-info" role="note"><%= t.title %> (<%= t.code %>): <%= schedule %></div>
+<form method="post" action="<%= url('/admin/training/' + t.id + '/nominate') %>"><%- csrf_field() %>
+<div class="card flush table-wrap"><table><thead><tr><th>Nominate</th><th>Employee</th><th>ID</th><th>Department</th><th>Designation</th><th>Note</th></tr></thead><tbody>
+<% people.forEach(function (p) { const no = Number(p.already) || busy.has(Number(p.id)); %><tr><td><input type="checkbox" name="users" value="<%= p.id %>" aria-label="Nominate <%= p.name %>"<%- no ? ' disabled' : ' checked' %>></td><td><%= p.name %></td><td><%= p.employee_id %></td><td><%= p.department || '—' %></td><td><%= p.designation || '—' %></td>
+  <td class="small muted"><%= Number(p.already) ? 'Already nominated' : busy.has(Number(p.id)) ? 'Busy then: ' + busy.get(Number(p.id)) : '' %></td></tr><% }) %></tbody></table></div>
+<div class="row" style="margin-top:14px"><button class="btn">Nominate selected</button><a class="btn btn-ghost" href="<%= url('/admin/training/' + t.id) %>">Cancel</a></div></form>

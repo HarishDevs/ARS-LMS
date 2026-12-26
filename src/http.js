@@ -6,6 +6,7 @@ const { pipeline } = require('stream');
 const ejs = require('ejs');
 const multer = require('multer');
 const Env = require('./core/env');
+const Db = require('./core/db');
 const Logger = require('./core/logger');
 const Settings = require('./services/settings');
 const Auth = require('./services/auth');
@@ -40,7 +41,7 @@ function securityHeaders(req, res, next) {
     'X-Frame-Options': 'DENY',
     'Referrer-Policy': 'strict-origin-when-cross-origin',
     'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
-    'Content-Security-Policy': "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'",
+    'Content-Security-Policy': "default-src 'self'; frame-src https://www.youtube-nocookie.com https://player.vimeo.com; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; worker-src 'self' blob:; manifest-src 'self'",
   });
   if (req.isHttps) res.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
   next();
@@ -52,6 +53,8 @@ async function context(req, res, next) {
     req.user = await Auth.loadUser(req);
     req.perms = req.user ? await Permissions.forUser(Number(req.user.id)) : null;
     req.appName = await Settings.appName();
+    // heads of department (and line managers) get the "My team" link
+    req.leads = !!req.user && !!(await Db.val('SELECT 1 FROM departments WHERE head_user_id = ? UNION SELECT 1 FROM users WHERE manager_id = ? LIMIT 1', [req.user.id, req.user.id]));
     next();
   } catch (e) { next(e); }
 }
@@ -79,7 +82,7 @@ function responders(req, res, next) {
     const flash = req.session.flash || []; delete req.session.flash;
     const head = {};
     const locals = {
-      ...helpers.forRequest(req), me: req.user, query: req.query || {}, flash, unread: req.user ? await Notifier.unreadCount(Number(req.user.id)) : 0, head, ...data,
+      ...helpers.forRequest(req), me: req.user, leads: req.leads, query: req.query || {}, flash, unread: req.user ? await Notifier.unreadCount(Number(req.user.id)) : 0, head, ...data,
     };
     const body = await renderFile(view, locals);
     const html = layout ? await renderFile(layout, { ...locals, content: body }) : body;
