@@ -3,6 +3,10 @@
 Versions follow MAJOR.MINOR.PATCH: PATCH for fixes, MINOR for new features, MAJOR for breaking changes.
 `/healthz` shows the running version.
 
+## 3.1.0 - 2026-12-26
+
+- Uploaded videos can be kept in Cloudflare R2 or any S3-compatible bucket, so publishing no longer deletes them. See `docs/CLOUD_STORAGE.md`.
+
 ## 3.0.0 - 2026-12-26
 
 Three learning channels with one record per employee. See `docs/LEARNING_AND_DEVELOPMENT.md`.

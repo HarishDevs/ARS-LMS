@@ -7,6 +7,7 @@ const Db = require('../core/db');
 const Env = require('../core/env');
 const Logger = require('../core/logger');
 const Settings = require('./settings');
+const Cloud = require('./cloud');
 
 const VIDEO = { mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', mkv: 'video/x-matroska' };
 const DOC = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
@@ -86,6 +87,11 @@ async function storeVideo(file, orgId, userId) {
   const rel = 'videos/' + crypto.randomBytes(16).toString('hex') + '.' + v.ext;
   move(file.path, path.join(root(), rel));
   const duration = mp4Duration(path.join(root(), rel));
+  if (Cloud.enabled()) {
+    // refuse rather than accept a video that the next publish would delete
+    try { await Cloud.put(rel, path.join(root(), rel), v.mime); }
+    catch (e) { Logger.error('cloud_upload_failed', { err: e.message }); fs.rmSync(path.join(root(), rel), { force: true }); return { ok: false, error: 'The video could not be saved to cloud storage. ' + e.message }; }
+  }
   const id = await Db.insert('media_assets', {
     organization_id: orgId, original_name: path.basename(String(file.originalname)).slice(0, 255), storage_path: rel, mime_type: v.mime,
     size_bytes: file.size, sha256: await sha256File(path.join(root(), rel)), status: 'queued', created_by: userId, duration_seconds: duration,
@@ -181,11 +187,13 @@ async function processNext() {
   await Db.exec("UPDATE media_processing_jobs SET status='running', attempts = attempts + 1, started_at = UTC_TIMESTAMP() WHERE id = ?", [job.id]);
   await Db.exec("UPDATE media_assets SET status='processing' WHERE id = ?", [job.media_asset_id]);
   const { nowStr } = require('../core/util');
-  if (!ffmpegAvailable()) {
+  // published again before this job ran: the original is only in cloud storage now, and is played from there
+  const inCloud = !resolve(job.storage_path) && Cloud.enabled() && await Cloud.has(job.storage_path).catch(() => false);
+  if (inCloud || !ffmpegAvailable()) {
     // No FFmpeg on this host (typical for shared hosting): keep the video playable through the token-authorised
     // range stream instead of failing it. It is NOT HLS-encrypted in this mode.
     await Db.update('media_assets', { status: 'ready', hls_path: null, hls_key_enc: null, error_message: null }, 'id = ?', [job.media_asset_id]);
-    await Db.update('media_processing_jobs', { status: 'done', finished_at: nowStr(), log: 'FFmpeg not available: served via protected file stream (no HLS encryption).' }, 'id = ?', [job.id]);
+    await Db.update('media_processing_jobs', { status: 'done', finished_at: nowStr(), log: 'Served via protected file stream (no HLS encryption).' }, 'id = ?', [job.id]);
     return { id: job.media_asset_id, status: 'ready' };
   }
   let log = '';

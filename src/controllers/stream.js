@@ -3,6 +3,9 @@ const Db = require('../core/db');
 const Env = require('../core/env');
 const Media = require('../services/media');
 const Playback = require('../services/playback');
+const Cloud = require('../services/cloud');
+const Logger = require('../core/logger');
+const { pipeline } = require('stream');
 const url = (p = '') => Env.basePath() + '/' + String(p).replace(/^\/+/, '');
 
 /**
@@ -76,7 +79,16 @@ module.exports = {
     if (!c) return;
     const m = await Db.one('SELECT storage_path, mime_type FROM media_assets WHERE id = ?', [c.m]);
     const file = m ? Media.resolve(m.storage_path) : null;
-    if (!file) return res.fail('not_found', 'Not found.', 404);
-    return res.sendRange(file, m.mime_type, { 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' });
+    const headers = { 'Content-Disposition': 'inline', 'X-Content-Type-Options': 'nosniff' };
+    if (file) return res.sendRange(file, m.mime_type, headers);
+    if (!m || !Cloud.enabled()) return res.fail('not_found', 'Not found.', 404);
+    let from;
+    try { from = await Cloud.get(m.storage_path, req.headers.range); }
+    catch (e) { Logger.error('cloud_unavailable', { err: e.message }); return res.fail('unavailable', 'Video storage is not reachable.', 503); }
+    if (![200, 206].includes(from.statusCode)) { from.resume(); return res.fail('not_found', 'Not found.', from.statusCode === 416 ? 416 : 404); }
+    const pass = {};
+    for (const h of ['content-length', 'content-range']) if (from.headers[h]) pass[h] = from.headers[h];
+    res.writeHead(from.statusCode, { ...pass, ...headers, 'Content-Type': m.mime_type, 'Accept-Ranges': 'bytes', 'Cache-Control': 'private, no-store' });
+    pipeline(from, res, () => {}); // stops the download when the viewer leaves
   },
 };

@@ -7,6 +7,7 @@ const Validator = require('../../core/validator');
 const { nowStr } = require('../../core/util');
 const Audit = require('../../services/audit');
 const Assignments = require('../../services/assignments');
+const Cloud = require('../../services/cloud');
 const Media = require('../../services/media');
 const Permissions = require('../../services/permissions');
 const Settings = require('../../services/settings');
@@ -275,7 +276,7 @@ module.exports = {
   lessonForm: async (req, res) => {
     const l = await lessonRow(req, intval(req.params.id));
     if (!l) return res.forbidden();
-    return res.admin('admin/lesson_form', { title: 'Lesson · ' + l.title, l, course: await Db.one('SELECT id, title FROM courses WHERE id = ?', [l.course_id]),
+    return res.admin('admin/lesson_form', { title: 'Lesson · ' + l.title, l, cloud: Cloud.enabled(), course: await Db.one('SELECT id, title FROM courses WHERE id = ?', [l.course_id]),
       modules: await Db.all('SELECT id, title FROM course_modules WHERE course_id = ? ORDER BY sort_order', [l.course_id]),
       resources: await Db.all('SELECT id, kind, language, title, size_bytes FROM lesson_resources WHERE lesson_id = ? ORDER BY id', [l.id]),
       maxMb: Math.min(await Settings.int('upload.max_video_mb', 500), Env.int('UPLOAD_MAX_MB', 600)), phpLimit: Env.int('UPLOAD_MAX_MB', 600) + 'M' });

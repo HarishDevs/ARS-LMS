@@ -23,6 +23,15 @@ async function setupDatabase() {
   }
 }
 
+/** Say in the log whether video storage is connected, so a wrong key shows up at once and not at the first upload. */
+function checkCloud() {
+  const Cloud = require('./services/cloud');
+  const missing = Cloud.NAMES.filter((n) => !Env.get(n, ''));
+  if (missing.length === Cloud.NAMES.length) return;
+  if (missing.length) { Logger.error('cloud_storage_incomplete: add these secrets too', { missing }); return; }
+  Cloud.has('connection-check').then(() => Logger.info('cloud_storage_ready'), (e) => Logger.error('cloud_storage_unreachable', { err: e.message }));
+}
+
 /** Build the Express app (exported for tests; start() listens). */
 function createApp() {
   const app = express();
@@ -96,6 +105,7 @@ function start() {
   const server = app.listen(port, Env.get('HOST', '0.0.0.0'), () => Logger.info('listening', { port, version: VERSION }));
   server.requestTimeout = 60 * 60 * 1000; // Node's 5-minute default cuts off large video uploads on slow connections
   if (configured) setupDatabase(); // creates/updates tables; requests get 503 until it succeeds
+  checkCloud();
   if (Env.bool('INLINE_WORKER') && configured) require('./worker').startLoop(); // background tasks inside the web process (no cron needed)
   return server;
 }

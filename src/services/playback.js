@@ -5,6 +5,8 @@ const Env = require('../core/env');
 const Settings = require('./settings');
 const AccessPolicy = require('./accesspolicy');
 const Media = require('./media');
+const Cloud = require('./cloud');
+const Logger = require('../core/logger');
 const VideoTokens = require('./videotokens');
 const { nowStr, nowSec, utcSec, randomHex } = require('../core/util');
 
@@ -34,7 +36,9 @@ async function authorize(user, lessonId, req, takeover = false) {
   if (lesson.status !== 'published' && !staff) return fail(403, 'lesson_unavailable', 'This lesson is not published.');
   if (!lesson.media_asset_id) return fail(404, 'no_video', 'This lesson has no video yet.');
   // A converted copy (HLS) needs no original; everything else is played from the uploaded file.
-  const hasOriginal = !!Media.resolve(lesson.storage_path);
+  // conversion output lives only on this server's disk: without it, play the original
+  if (lesson.hls_path && !Media.resolve(lesson.hls_path + '/index.m3u8')) lesson.hls_path = null;
+  const hasOriginal = !!Media.resolve(lesson.storage_path) || (Cloud.enabled() && await Cloud.has(lesson.storage_path).catch((e) => { Logger.error('cloud_unavailable', { err: e.message }); return false; }));
   if (!(lesson.media_status === 'ready' && lesson.hls_path) && !hasOriginal) {
     return fail(409, 'media_missing', 'The video file is no longer on the server. Ask your administrator to upload it again.');
   }

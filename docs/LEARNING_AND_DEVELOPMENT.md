@@ -35,7 +35,7 @@ Nobody can approve their own request, verify their own certificate, mark their o
 - A lesson without an uploaded video is completed with a button after a minimum time on the page. That is time on the page, not proof the video was watched.
 
 ## Not covered
-- **Uploaded videos are still lost when the site is published again** (GoDaddy replaces the disk). Cloud storage is still to be decided. YouTube/Vimeo links are not affected.
+- **Uploaded videos are still lost when the site is published again**  (GoDaddy replaces the disk) unless cloud storage is set up: see `CLOUD_STORAGE.md`. YouTube/Vimeo links are not affected.
 - Recurring sessions repeat weekly only. Attendance has individual and "mark the rest present" entry, no file import.
 - Trainer names are free text; trainers do not mark attendance themselves.
 - The HR training assessment result is recorded by HR; it is not an online quiz.
